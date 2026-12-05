@@ -1,0 +1,21 @@
+Package: devjam-rt-launcher
+Version: 1.0-1
+Section: utils
+Priority: optional
+Architecture: all
+Depends: python3, python3-pyqt6, systemd
+Recommends: devjam-system-config-lowlatency
+Suggests: devjam-science-experiment-mode
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Description: Start applications with real-time priority in Plasma
+ rt-launcher shows the applications of the start menu in a window and
+ starts the chosen one with real-time priority (SCHED_RR 40, as OpenSesame
+ RT). In experiment mode (devjam-science-experiment-mode) it runs on the
+ isolated CPU cores. It also has a command line for desktop entries and
+ commands.
+ .
+ Like Plasma, it starts the application as a transient user service
+ app-<desktop file ID>@<random>.service, with systemd-run. The user
+ service manager needs the real-time limits of
+ devjam-system-config-lowlatency (rtprio 95 and unlimited memlock for the
+ audio group).

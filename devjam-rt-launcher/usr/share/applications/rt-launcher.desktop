@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Start with RT Priority
+GenericName=Real-Time Launcher
+Comment=Choose an application and start it with real-time priority
+Exec=rt-launcher
+Icon=system-run
+Terminal=false
+Categories=System;
+Keywords=realtime;rt;priority;sched_rr;chrt;launcher;latency;timing;lab;
+StartupNotify=true

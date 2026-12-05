@@ -30,6 +30,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `apt-cleaner` | APT cleanup helper |
 | `fclones-gui-launcher` | Launcher for the fclones GUI |
 | `devjam-pipewire-scripts` | Switch between PipeWire and ALSA-only mode |
+| `devjam-rt-launcher` | Start applications with real-time priority from a window (`rt-launcher`), as a transient user service like Plasma does, on the isolated CPUs in experiment mode |
 
 ### System configuration
 

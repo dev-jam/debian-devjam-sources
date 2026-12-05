@@ -2,8 +2,8 @@
 
 Debian Policy (section 12.1) says that each program, utility and function
 should have an associated manual page. None of the commands in these
-packages has one yet, so lintian reports `no-manual-page` for 90 commands
-(91 with `s-benchmark-copy`).
+packages has one yet, so lintian reports `no-manual-page` for 91 commands
+(92 with `s-benchmark-copy`).
 The warning is overridden in each package (`usr/share/lintian/overrides/`)
 until man pages are written; this file records which commands actually need
 one.
@@ -32,6 +32,7 @@ that change system behaviour. These need a man page most.
 | devjam-science-opensesame-psychopy | `opensesamerun-psychopy` | yes | Run an OpenSesame experiment without the GUI |
 | devjam-science-opensesame-psychopy-dev | `opensesamerun-psychopy-dev` | yes | Run an OpenSesame experiment without the GUI (dev environment) |
 | devjam-science-opensesame-rt | `manage-opensesame-rt-affinity` | yes | Set the CPU affinity of OpenSesame (python3-opensesame) |
+| devjam-rt-launcher | `rt-launcher` | yes | Start an application with real-time priority |
 | devjam-science-tools | `install-psychopy-opensesame` | yes | Install PsychoPy with OpenSesame |
 | devjam-science-tools | `print-system-information` | no | Hardware and software report |
 | devjam-science-tools | `make-osexp` | yes | Pack a folder as an OpenSesame experiment |

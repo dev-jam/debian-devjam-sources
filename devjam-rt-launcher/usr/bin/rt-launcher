@@ -1,0 +1,832 @@
+#!/usr/bin/python3
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Start an application with real-time priority, the way Plasma starts it.
+
+Without arguments a window lists the applications of the start menu; the
+chosen one is started with real-time priority. With arguments it starts a
+desktop entry or a command from the command line.
+
+Plasma (KIO 6, systemd >= 250) starts an application from the start menu,
+KRunner or a file manager as a transient user service named
+app-<desktop file ID>@<random>.service in app.slice (the naming scheme of
+https://systemd.io/DESKTOP_ENVIRONMENTS/). This script starts the chosen
+application as such a service too, with systemd-run --user, and adds the
+real-time settings of opensesame-psychopy-rt.service (SCHED_RR 40,
+LimitRTPRIO=95, LimitMEMLOCK=infinity). In experiment mode
+(devjam-science-experiment-mode) it runs on the isolated CPUs, like
+OpenSesame (RT).
+
+The desktop entry's command is started directly, also for entries with
+DBusActivatable=true: D-Bus activation would start the application from
+the D-Bus daemon, without the real-time priority.
+
+The user service manager can only hand out the limits it has itself;
+devjam-system-config-lowlatency gives the audio group rtprio 95 and
+unlimited memlock.
+"""
+
+import argparse
+import os
+import re
+import resource
+import shutil
+import subprocess
+import sys
+import uuid
+
+DEFAULT_PRIORITY = 40
+DEFAULT_POLICY = "rr"
+# The limit the service gets, as in opensesame-psychopy-rt.service. The
+# application can then raise its own threads up to this priority.
+SERVICE_RTPRIO_LIMIT = 95
+ISOLATED_FILE = "/sys/devices/system/cpu/isolated"
+OWN_DESKTOP_ID = "rt-launcher.desktop"
+
+# Main categories of the Desktop Menu Specification, with the names the
+# KDE menu shows for them.
+MAIN_CATEGORIES = {
+    "AudioVideo": "Multimedia",
+    "Audio": "Multimedia",
+    "Video": "Multimedia",
+    "Development": "Development",
+    "Education": "Education",
+    "Game": "Games",
+    "Graphics": "Graphics",
+    "Network": "Internet",
+    "Office": "Office",
+    "Science": "Science",
+    "Settings": "Settings",
+    "System": "System",
+    "Utility": "Utilities",
+}
+OTHER_CATEGORY = "Lost & Found"
+
+# Environment passed from the caller to the service. Plasma imports the
+# display variables into the user service manager, but the caller's values
+# are the ones that belong to this session.
+ENV_NAMES = {
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS",
+    "PATH", "LANG", "LANGUAGE", "DESKTOP_SESSION", "SSH_AUTH_SOCK",
+}
+ENV_PREFIXES = ("LC_", "XDG_", "QT_", "GTK_", "GDK_", "KDE_", "PLASMA_")
+
+
+class LaunchError(Exception):
+    pass
+
+
+def prog():
+    return os.path.basename(sys.argv[0]) or "rt-launcher"
+
+
+# ---------------------------------------------------------------- entries
+
+def unescape_string(value):
+    """Undoes the escapes of the Desktop Entry string types."""
+    escapes = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
+    out, i = [], 0
+    while i < len(value):
+        c = value[i]
+        if c == "\\" and i + 1 < len(value) and value[i + 1] in escapes:
+            out.append(escapes[value[i + 1]])
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def split_list(value):
+    """Splits a Desktop Entry list (';' separated, '\\;' escaped)."""
+    items, cur, i = [], [], 0
+    while i < len(value):
+        c = value[i]
+        if c == "\\" and i + 1 < len(value) and value[i + 1] == ";":
+            cur.append(";")
+            i += 2
+            continue
+        if c == ";":
+            items.append(unescape_string("".join(cur)))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    if cur:
+        items.append(unescape_string("".join(cur)))
+    return [item for item in items if item]
+
+
+def locale_keys():
+    """Locale suffixes in order of preference, e.g. nl_NL, nl."""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(var)
+        if value:
+            break
+    else:
+        return []
+    value = value.split(".")[0]
+    if value in ("C", "POSIX"):
+        return []
+    m = re.match(r"^([a-zA-Z]+)(_[a-zA-Z]+)?(@\w+)?$", value)
+    if not m:
+        return []
+    lang, country, modifier = m.group(1), m.group(2) or "", m.group(3) or ""
+    keys = []
+    for key in (lang + country + modifier, lang + country,
+                lang + modifier, lang):
+        if key not in keys:
+            keys.append(key)
+    return keys
+
+
+def parse_desktop_file(path):
+    """Returns the keys of the [Desktop Entry] group, or None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    group, seen, keys = None, False, {}
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            group = line[1:-1]
+            seen = seen or group == "Desktop Entry"
+            continue
+        if group != "Desktop Entry" or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        keys.setdefault(key.strip(), value.strip())
+    return keys if seen else None
+
+
+class DesktopEntry:
+    def __init__(self, desktop_id, path, keys):
+        self.id = desktop_id
+        self.path = path
+        self.keys = keys
+        self.name = self.localized("Name") or desktop_id
+        self.generic_name = self.localized("GenericName")
+        self.comment = self.localized("Comment")
+        self.icon = unescape_string(keys.get("Icon", ""))
+        self.exec = keys.get("Exec", "")
+        self.work_dir = unescape_string(keys.get("Path", ""))
+        self.terminal = keys.get("Terminal", "false") == "true"
+        self.categories = split_list(keys.get("Categories", ""))
+        keywords = keys.get("Keywords", "")
+        for loc in locale_keys():
+            if f"Keywords[{loc}]" in keys:
+                keywords = keys[f"Keywords[{loc}]"]
+                break
+        self.keywords = split_list(keywords)
+
+    def localized(self, key):
+        for loc in locale_keys():
+            value = self.keys.get(f"{key}[{loc}]")
+            if value:
+                return unescape_string(value)
+        return unescape_string(self.keys.get(key, ""))
+
+    @property
+    def app_id(self):
+        """The desktop file ID without .desktop, as Plasma uses it."""
+        return self.id.removesuffix(".desktop")
+
+    def menu_categories(self):
+        cats = {MAIN_CATEGORIES[c] for c in self.categories
+                if c in MAIN_CATEGORIES}
+        return cats or {OTHER_CATEGORY}
+
+    def search_text(self):
+        parts = [self.name, self.generic_name, self.comment, self.id,
+                 os.path.basename(self.exec.split(" ")[0])]
+        parts += self.keywords
+        return " ".join(parts).lower()
+
+
+def application_dirs():
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser(
+        "~/.local/share")
+    data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    dirs = []
+    for d in [data_home] + data_dirs.split(":"):
+        if d:
+            d = os.path.join(d, "applications")
+            if d not in dirs:
+                dirs.append(d)
+    return dirs
+
+
+def current_desktops():
+    return [d for d in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+            if d]
+
+
+def try_exec_ok(value):
+    value = unescape_string(value)
+    if os.path.isabs(value):
+        return os.path.isfile(value) and os.access(value, os.X_OK)
+    return shutil.which(value) is not None
+
+
+def is_shown(keys, desktops):
+    """The rules the start menu uses to show or hide an entry."""
+    if keys.get("Type") != "Application" or not keys.get("Exec"):
+        return False
+    if keys.get("Hidden") == "true" or keys.get("NoDisplay") == "true":
+        return False
+    only = split_list(keys.get("OnlyShowIn", ""))
+    if only and not set(only) & set(desktops):
+        return False
+    if set(split_list(keys.get("NotShowIn", ""))) & set(desktops):
+        return False
+    if keys.get("TryExec") and not try_exec_ok(keys["TryExec"]):
+        return False
+    return True
+
+
+def find_desktop_files():
+    """Maps each desktop file ID to its file; the first directory wins."""
+    found = {}
+    for appdir in application_dirs():
+        if not os.path.isdir(appdir):
+            continue
+        for root, _dirs, files in os.walk(appdir, followlinks=True):
+            for name in files:
+                if not name.endswith(".desktop"):
+                    continue
+                path = os.path.join(root, name)
+                desktop_id = os.path.relpath(path, appdir).replace(os.sep, "-")
+                found.setdefault(desktop_id, path)
+    return found
+
+
+def load_applications():
+    """The applications the start menu shows, sorted by name."""
+    desktops = current_desktops()
+    apps = []
+    for desktop_id, path in find_desktop_files().items():
+        if desktop_id == OWN_DESKTOP_ID:
+            continue
+        keys = parse_desktop_file(path)
+        if keys and is_shown(keys, desktops):
+            apps.append(DesktopEntry(desktop_id, path, keys))
+    apps.sort(key=lambda a: (a.name.casefold(), a.id))
+    return apps
+
+
+def resolve_entry(target):
+    """A desktop file ID (with or without .desktop) or a path to one."""
+    if os.sep in target and os.path.isfile(target):
+        path = target
+        desktop_id = os.path.basename(target)
+    else:
+        desktop_id = target if target.endswith(".desktop") else target + ".desktop"
+        path = find_desktop_files().get(desktop_id)
+        if not path:
+            raise LaunchError(f"no desktop entry '{desktop_id}' found in "
+                              + ", ".join(application_dirs()))
+    keys = parse_desktop_file(path)
+    if not keys or keys.get("Type") != "Application" or not keys.get("Exec"):
+        raise LaunchError(f"{path} is not an application entry with Exec=")
+    return DesktopEntry(desktop_id, path, keys)
+
+
+# ------------------------------------------------------------- Exec key
+
+def split_exec(value):
+    """Splits an Exec value into arguments (Desktop Entry quoting rules)."""
+    value = unescape_string(value)
+    args, cur, have_arg, quoted, i = [], [], False, False, 0
+    while i < len(value):
+        c = value[i]
+        if quoted:
+            if c == "\\" and i + 1 < len(value) and value[i + 1] in '"`$\\':
+                cur.append(value[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                quoted = False
+            else:
+                cur.append(c)
+        elif c == '"':
+            quoted, have_arg = True, True
+        elif c in " \t\n":
+            if have_arg:
+                args.append("".join(cur))
+                cur, have_arg = [], False
+        else:
+            cur.append(c)
+            have_arg = True
+        i += 1
+    if quoted:
+        raise LaunchError(f"unterminated quote in Exec={value}")
+    if have_arg:
+        args.append("".join(cur))
+    return args
+
+
+def expand_exec(entry, files):
+    """The command line of an entry, with its field codes filled in."""
+    argv, used_files = [], False
+    for arg in split_exec(entry.exec):
+        if arg in ("%F", "%U"):
+            argv += files
+            used_files = True
+            continue
+        if arg in ("%f", "%u"):
+            if files:
+                argv.append(files[0])
+            used_files = True
+            continue
+        if arg == "%i":
+            if entry.icon:
+                argv += ["--icon", entry.icon]
+            continue
+        out, i = [], 0
+        while i < len(arg):
+            if arg[i] == "%" and i + 1 < len(arg):
+                code = arg[i + 1]
+                if code == "%":
+                    out.append("%")
+                elif code in "fu":
+                    if files:
+                        out.append(files[0])
+                    used_files = True
+                elif code == "c":
+                    out.append(entry.name)
+                elif code == "k":
+                    out.append(entry.path)
+                # Other codes (%d %D %n %N %v %m are deprecated) expand to
+                # nothing.
+                i += 2
+                continue
+            out.append(arg[i])
+            i += 1
+        argv.append("".join(out))
+    if not argv:
+        raise LaunchError(f"empty Exec= in {entry.path}")
+    if files and not used_files:
+        print(f"{prog()}: warning: {entry.id} takes no files; "
+              "ignoring them", file=sys.stderr)
+    if entry.terminal:
+        argv = ["x-terminal-emulator", "-e"] + argv
+    return argv
+
+
+# ------------------------------------------------------------ settings
+
+def isolated_cpus():
+    try:
+        with open(ISOLATED_FILE) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def cpu_count():
+    try:
+        with open("/sys/devices/system/cpu/possible") as f:
+            return int(f.read().strip().split("-")[-1]) + 1
+    except (OSError, ValueError):
+        return os.cpu_count() or 1
+
+
+def check_cpu_list(cpus):
+    if not re.fullmatch(r"[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*", cpus):
+        raise LaunchError(f"invalid CPU list '{cpus}' (e.g. 2-5 or 2,3)")
+    highest = cpu_count() - 1
+    for n in re.split(r"[,-]", cpus):
+        if int(n) > highest:
+            raise LaunchError(f"CPU {n} does not exist (CPUs 0-{highest})")
+
+
+def resolve_cpus(choice):
+    """'auto', 'all' or a CPU list -> the CPUAffinity= value or ''."""
+    if choice == "auto":
+        return isolated_cpus()
+    if choice == "all":
+        return ""
+    check_cpu_list(choice)
+    return choice
+
+
+def rtprio_limit():
+    """The hard real-time limit of this session (99 for unlimited)."""
+    hard = resource.getrlimit(resource.RLIMIT_RTPRIO)[1]
+    return 99 if hard == resource.RLIM_INFINITY else hard
+
+
+def rt_properties(priority, policy, cpus):
+    props = [
+        f"CPUSchedulingPolicy={policy}",
+        f"CPUSchedulingPriority={priority}",
+        f"LimitRTPRIO={max(SERVICE_RTPRIO_LIMIT, priority)}",
+        "LimitMEMLOCK=infinity",
+    ]
+    if cpus:
+        props.append(f"CPUAffinity={cpus}")
+    return props
+
+
+# --------------------------------------------------------- unit names
+
+def escape_unit_name(name):
+    """Escapes like KProcessRunner::escapeUnitName in KIO: only letters,
+    digits, ':', '_' and '.' stay; other bytes become \\xNN."""
+    out = []
+    for b in name.encode("utf-8"):
+        c = chr(b)
+        if c.isascii() and (c.isalnum() or c in ":_."):
+            out.append(c)
+        else:
+            out.append(f"\\x{b:02x}")
+    return "".join(out)
+
+
+def instance_unit(app_id):
+    """The unit name Plasma would give this application."""
+    return f"app-{escape_unit_name(app_id)}@{uuid.uuid4().hex}.service"
+
+
+# --------------------------------------------------------------- once
+
+def build_command(argv, app_id, priority, policy, cpus, work_dir="",
+                  description="", source_path=""):
+    exe = argv[0]
+    if not os.path.isabs(exe):
+        found = shutil.which(exe)
+        if not found:
+            raise LaunchError(f"command not found: {exe}")
+        exe = found
+    cmd = [
+        "systemd-run", "--user", "--quiet", "--collect",
+        f"--unit={instance_unit(app_id)}",
+        f"--description={description or app_id} (RT priority {priority})",
+        # As Plasma starts applications: in app.slice, and the service
+        # lasts as long as any of its processes (ExitType=cgroup).
+        "--slice=app.slice",
+        "-p", "ExitType=cgroup",
+        # Type=exec: systemd-run only returns once the command has been
+        # executed, so a scheduling or limit error is reported here.
+        "--service-type=exec",
+    ]
+    if source_path:
+        cmd += ["-p", f"SourcePath={source_path}"]
+    for prop in rt_properties(priority, policy, cpus):
+        cmd += ["-p", prop]
+    if work_dir:
+        cmd.append(f"--working-directory={os.path.expanduser(work_dir)}")
+    for name in sorted(os.environ):
+        if name in ENV_NAMES or name.startswith(ENV_PREFIXES):
+            value = os.environ[name]
+            if "\n" not in value:
+                cmd.append(f"--setenv={name}={value}")
+    return cmd + ["--", exe] + argv[1:]
+
+
+def run(cmd):
+    """Runs systemd-run; returns the unit name or raises LaunchError."""
+    unit = next(a.split("=", 1)[1] for a in cmd if a.startswith("--unit="))
+    try:
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, timeout=60)
+    except FileNotFoundError:
+        raise LaunchError("systemd-run not found") from None
+    except subprocess.TimeoutExpired:
+        raise LaunchError(f"systemd-run did not return within 60 s ({unit})") \
+            from None
+    if res.returncode != 0:
+        msg = (res.stderr or res.stdout).strip() or f"exit {res.returncode}"
+        raise LaunchError(
+            f"{msg}\n\nDetails: journalctl --user -u '{unit}'\n"
+            "A real-time priority needs a real-time limit for your user, "
+            "e.g. membership of the audio group with "
+            "devjam-system-config-lowlatency (log in again after adding "
+            "the group).")
+    return unit
+
+
+# ------------------------------------------------------------------ GUI
+
+def gui(args):
+    try:
+        from PyQt6.QtCore import QEvent, QObject, QSettings, QSize, Qt
+        from PyQt6.QtGui import QIcon
+        from PyQt6.QtWidgets import (
+            QApplication, QComboBox, QDialog, QDialogButtonBox,
+            QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+            QMessageBox, QSpinBox, QVBoxLayout)
+    except ImportError:
+        print(f"{prog()}: the window needs PyQt6 (package python3-pyqt6); "
+              f"see '{prog()} --help' for the command line", file=sys.stderr)
+        return 1
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("rt-launcher")
+    app.setDesktopFileName("rt-launcher")
+    settings = QSettings("devjam", "rt-launcher")
+
+    dlg = QDialog()
+    dlg.setWindowTitle("Start with Real-Time Priority")
+    dlg.setWindowIcon(QIcon.fromTheme("system-run"))
+    dlg.resize(580, 680)
+    layout = QVBoxLayout(dlg)
+
+    top = QHBoxLayout()
+    search = QLineEdit()
+    search.setPlaceholderText("Search applications")
+    search.setClearButtonEnabled(True)
+    category = QComboBox()
+    top.addWidget(search, 1)
+    top.addWidget(category)
+    layout.addLayout(top)
+
+    listw = QListWidget()
+    listw.setIconSize(QSize(32, 32))
+    layout.addWidget(listw, 1)
+
+    apps = load_applications()
+    cats = sorted({c for a in apps for c in a.menu_categories()},
+                  key=lambda c: (c == OTHER_CATEGORY, c))
+    category.addItem("All applications", "")
+    for c in cats:
+        category.addItem(c, c)
+
+    fallback = QIcon.fromTheme("application-x-executable")
+
+    for a in apps:
+        if a.icon and os.path.isabs(a.icon):
+            icon = QIcon(a.icon)
+        elif a.icon:
+            icon = QIcon.fromTheme(a.icon, fallback)
+        else:
+            icon = fallback
+        item = QListWidgetItem(icon, a.name)
+        tip = [t for t in (a.generic_name, a.comment) if t]
+        item.setToolTip("\n".join(tip + [a.id]))
+        item.setData(Qt.ItemDataRole.UserRole, a)
+        listw.addItem(item)
+
+    # Options
+    opts = QHBoxLayout()
+    opts.addWidget(QLabel("Priority:"))
+    prio = QSpinBox()
+    prio.setRange(1, 99)
+    prio.setValue(args.priority if args.priority_given else
+                  int(settings.value("priority", DEFAULT_PRIORITY)))
+    opts.addWidget(prio)
+    opts.addWidget(QLabel("Policy:"))
+    policy = QComboBox()
+    policy.addItem("Round robin (rr)", "rr")
+    policy.addItem("FIFO (fifo)", "fifo")
+    saved_policy = args.policy if args.policy_given else \
+        settings.value("policy", DEFAULT_POLICY)
+    policy.setCurrentIndex(max(0, policy.findData(saved_policy)))
+    opts.addWidget(policy)
+    opts.addWidget(QLabel("CPUs:"))
+    cpus = QComboBox()
+    iso = isolated_cpus()
+    if iso:
+        cpus.addItem(f"Isolated ({iso}, experiment mode)", "auto")
+        cpus.addItem("Normal CPUs", "all")
+    else:
+        cpus.addItem("All CPUs", "all")
+    cpus.addItem("Fixed…", "custom")
+    custom = QLineEdit()
+    custom.setPlaceholderText("e.g. 2-5")
+    custom.setMaximumWidth(90)
+    custom.setVisible(False)
+    opts.addWidget(cpus)
+    opts.addWidget(custom)
+    opts.addStretch(1)
+    layout.addLayout(opts)
+
+    if args.cpus_given and args.cpus not in ("auto", "all"):
+        cpus.setCurrentIndex(cpus.findData("custom"))
+        custom.setText(args.cpus)
+        custom.setVisible(True)
+    elif args.cpus_given:
+        cpus.setCurrentIndex(max(0, cpus.findData(args.cpus if iso else "all")))
+    else:
+        idx = cpus.findData(settings.value("cpus", "auto"))
+        if idx >= 0 and cpus.itemData(idx) != "custom":
+            cpus.setCurrentIndex(idx)
+    cpus.currentIndexChanged.connect(
+        lambda _i: custom.setVisible(cpus.currentData() == "custom"))
+
+    note = QLabel()
+    note.setWordWrap(True)
+    layout.addWidget(note)
+
+    buttons = QDialogButtonBox()
+    start_btn = buttons.addButton("Start",
+                                  QDialogButtonBox.ButtonRole.AcceptRole)
+    start_btn.setIcon(QIcon.fromTheme("system-run"))
+    buttons.addButton(QDialogButtonBox.StandardButton.Close)
+    buttons.rejected.connect(dlg.reject)
+    layout.addWidget(buttons)
+
+    def current_entry():
+        item = listw.currentItem()
+        if item is None or item.isHidden():
+            return None, None
+        return item, item.data(Qt.ItemDataRole.UserRole)
+
+    def cpu_choice():
+        choice = cpus.currentData()
+        return custom.text().strip() if choice == "custom" else choice
+
+    def update_note():
+        if rtprio_limit() < prio.value():
+            note.setText(
+                f"<b>Your real-time limit is {rtprio_limit()}.</b> Priority "
+                f"{prio.value()} will probably be refused; "
+                "devjam-system-config-lowlatency gives the audio group 95.")
+        else:
+            note.setText(
+                "The application runs with real-time priority until it is "
+                "closed. If it is already running, most applications pass "
+                "the start on to that instance, which keeps its priority.")
+
+    def visible_rows():
+        return [i for i in range(listw.count())
+                if not listw.item(i).isHidden()]
+
+    def apply_filter():
+        words = search.text().lower().split()
+        cat = category.currentData()
+        for i in range(listw.count()):
+            item = listw.item(i)
+            a = item.data(Qt.ItemDataRole.UserRole)
+            text = a.search_text()
+            ok = all(w in text for w in words) and \
+                (not cat or cat in a.menu_categories())
+            item.setHidden(not ok)
+        rows = visible_rows()
+        cur = listw.currentItem()
+        if rows and (cur is None or cur.isHidden()):
+            listw.setCurrentRow(rows[0])
+        start_btn.setEnabled(bool(rows))
+
+    def start():
+        _item, a = current_entry()
+        if a is None:
+            return
+        try:
+            cpu_value = resolve_cpus(cpu_choice())
+            cmd = build_command(expand_exec(a, []), a.app_id, prio.value(),
+                                policy.currentData(), cpu_value, a.work_dir,
+                                a.name, a.path)
+            if args.dry_run:
+                print(" ".join(cmd))
+            else:
+                run(cmd)
+        except LaunchError as e:
+            QMessageBox.critical(dlg, "Not started",
+                                 f"{a.name} was not started.\n\n{e}")
+            return
+        settings.setValue("priority", prio.value())
+        settings.setValue("policy", policy.currentData())
+        settings.setValue("cpus", cpus.currentData())
+        dlg.accept()
+
+    # Arrow keys in the search field move through the list.
+    class KeyFilter(QObject):
+        def eventFilter(self, obj, event):
+            if event.type() == QEvent.Type.KeyPress and event.key() in (
+                    Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp,
+                    Qt.Key.Key_PageDown):
+                app.sendEvent(listw, event)
+                return True
+            return False
+
+    key_filter = KeyFilter()
+    search.installEventFilter(key_filter)
+    search.textChanged.connect(lambda _t: apply_filter())
+    search.returnPressed.connect(start)
+    category.currentIndexChanged.connect(lambda _i: apply_filter())
+    listw.itemActivated.connect(lambda _item: start())
+    prio.valueChanged.connect(lambda _v: update_note())
+    start_btn.clicked.connect(start)
+
+    apply_filter()
+    update_note()
+    search.setFocus()
+    if not apps:
+        note.setText("No applications found in " +
+                     ", ".join(application_dirs()))
+    dlg.show()
+    if os.environ.get("RT_LAUNCHER_SCREENSHOT"):
+        # For testing: save a picture of the window and quit.
+        if os.environ.get("RT_LAUNCHER_SELECT"):
+            search.setText(os.environ["RT_LAUNCHER_SELECT"])
+        app.processEvents()
+        dlg.grab().save(os.environ["RT_LAUNCHER_SCREENSHOT"])
+        return 0
+    app.exec()
+    return 0
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog=prog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Start an application with real-time priority, as a "
+                    "transient user service like Plasma does.",
+        epilog=f"""\
+Without APP a window lists the applications of the start menu.
+
+examples:
+  {prog()}                                  choose in a window
+  {prog()} org.kde.kate ~/notes.txt         a desktop entry, with a file
+  {prog()} -p 60 --cpus 2-5 opensesame      priority 60 on CPUs 2-5
+  {prog()} --exec -- python3 run.py         a command
+  {prog()} --list                           the desktop entry IDs
+
+The default priority ({DEFAULT_PRIORITY}, SCHED_RR) and limits are those of
+OpenSesame (RT). --cpus auto (default) uses the isolated CPUs of experiment
+mode when there are any, and the normal CPUs otherwise.
+
+The application runs as the transient user service app-<ID>@<random>.service
+in app.slice, the way Plasma starts applications.""")
+    parser.add_argument("-p", "--priority", type=int,
+                        help=f"real-time priority 1-99 (default "
+                             f"{DEFAULT_PRIORITY})")
+    parser.add_argument("--policy", choices=("rr", "fifo"),
+                        help=f"scheduling policy (default {DEFAULT_POLICY})")
+    parser.add_argument("--cpus", metavar="auto|all|LIST",
+                        help="CPUs to run on (default auto)")
+    parser.add_argument("--exec", action="store_true", dest="is_command",
+                        help="APP and FILEs are a command and its arguments")
+    parser.add_argument("-n", "--dry-run", action="store_true",
+                        help="print the systemd-run command instead of "
+                             "running it")
+    parser.add_argument("--list", action="store_true",
+                        help="list the applications (ID and name) and exit")
+    parser.add_argument("app", nargs="?", metavar="APP",
+                        help="desktop file ID (org.kde.kate or "
+                             "org.kde.kate.desktop) or a .desktop path")
+    parser.add_argument("files", nargs=argparse.REMAINDER, metavar="FILE",
+                        help="files or URLs for the application")
+    args = parser.parse_args()
+
+    args.priority_given = args.priority is not None
+    args.policy_given = args.policy is not None
+    args.cpus_given = args.cpus is not None
+    if not args.priority_given:
+        args.priority = DEFAULT_PRIORITY
+    if not args.policy_given:
+        args.policy = DEFAULT_POLICY
+    if not args.cpus_given:
+        args.cpus = "auto"
+    if not 1 <= args.priority <= 99:
+        parser.error("--priority must be 1-99")
+    if args.files and args.files[0] == "--":
+        args.files = args.files[1:]
+
+    try:
+        if args.list:
+            for a in load_applications():
+                print(f"{a.app_id}\t{a.name}")
+            return 0
+
+        if args.app is None:
+            if args.is_command:
+                parser.error("--exec needs a command")
+            return gui(args)
+
+        cpus = resolve_cpus(args.cpus)
+        if args.is_command:
+            argv = [args.app] + args.files
+            cmd = build_command(argv, os.path.basename(args.app),
+                                args.priority, args.policy, cpus)
+            label = args.app
+        else:
+            entry = resolve_entry(args.app)
+            files = [f if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", f)
+                     else os.path.abspath(f) for f in args.files]
+            cmd = build_command(expand_exec(entry, files), entry.app_id,
+                                args.priority, args.policy, cpus,
+                                entry.work_dir, entry.name, entry.path)
+            label = entry.name
+        if args.dry_run:
+            print(" ".join(cmd))
+            return 0
+        unit = run(cmd)
+    except (LaunchError, OSError) as e:
+        print(f"{prog()}: {e}", file=sys.stderr)
+        return 1
+    where = f"CPUs {cpus}" if cpus else "the normal CPUs"
+    print(f"Started {label} with {args.policy} priority {args.priority} on "
+          f"{where} as {unit}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
