@@ -1,0 +1,9 @@
+devjam-pipewire-scripts (1.4-2) unstable; urgency=medium
+
+  * Package the new upstream project pipewire-alsa-switch
+    (https://github.com/dev-jam/pipewire-alsa-switch), release 1.4, as a
+    non-native source package (3.0 (quilt)). The installed files are
+    unchanged. Earlier versions up to 1.4-1 are in the git history of
+    dev-jam/debian-packages.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 17:30:00 +0100

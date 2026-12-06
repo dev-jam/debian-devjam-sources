@@ -1,0 +1,26 @@
+Source: devjam-pipewire-scripts
+Section: sound
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/pipewire-alsa-switch
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-pipewire-scripts
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-pipewire-scripts]
+
+Package: devjam-pipewire-scripts
+Architecture: all
+Depends: ${misc:Depends}, systemd, libnotify-bin
+Description: Scripts to switch between PipeWire and ALSA-only mode
+ Menu entries and scripts to stop PipeWire and let ALSA clients use the
+ sound card directly, and to switch back:
+ .
+  switch2alsa                 ALSA only until the next logout/reboot
+  switch2pipewire             undo switch2alsa
+  switch2alsa-persistent      ALSA only, also after logout/reboot
+  switch2pipewire-persistent  undo switch2alsa-persistent
+  pipewire-restart            restart PipeWire, WirePlumber and pipewire-pulse
+ .
+ The modes are per user. In ALSA-only mode the ALSA "default" device is
+ routed to the sound card instead of PipeWire through
+ /etc/alsa/conf.d/99z-devjam-alsa-only.conf.
