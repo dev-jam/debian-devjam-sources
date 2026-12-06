@@ -2,8 +2,9 @@
 Exec=plasma-restart
 Icon=system-reboot
 Name=Restart Plasma
+Comment=Restart the Plasma desktop shell without logging out
 StartupNotify=false
 Terminal=false
 Type=Application
-Categories=HardwareSettings;System;Settings;
+Categories=System;
 Keywords=plasma;kde;plasmashell;kwin;desktop;restart;reload;

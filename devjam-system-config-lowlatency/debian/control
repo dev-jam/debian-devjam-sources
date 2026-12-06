@@ -10,7 +10,6 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-system-c
 Package: devjam-system-config-lowlatency
 Architecture: all
 Depends: ${misc:Depends}
-Recommends: devjam-tools
 Description: Low latency tools and settings for Debian
  Real-time limits and memory locking for the audio group, real-time
  priority and CPU affinity for PipeWire, access to /dev/cpu_dma_latency,

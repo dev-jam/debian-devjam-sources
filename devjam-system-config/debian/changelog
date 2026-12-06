@@ -1,3 +1,12 @@
+devjam-system-config (1.31.3) unstable; urgency=medium
+
+  * Depends on devjam-tools: switch-io runs check-io-schedulers, which
+    is in devjam-tools; without it switch-io stopped at once (set -e),
+    and the postinst, which ignores the failure, never set the kyber
+    scheduler (Bob, 2026-12-06).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:58:58 +0100
+
 devjam-system-config (1.31.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package

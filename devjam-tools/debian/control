@@ -10,16 +10,10 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-tools]
 
 Package: devjam-tools
 Architecture: all
-# devjam-debian-tools, devjam-alsa-capabilities and devjam-smt-manager hold
-# commands that were in devjam-tools up to 2.17-1. As Depends, an upgrade
-# installs them, and "apt-get upgrade" (which installs no new packages, not
-# even new Recommends) keeps devjam-tools back instead of dropping those
-# commands. Drop them once no system has 2.x.
-Depends: ${misc:Depends}, mawk | gawk, devjam-debian-tools,
- devjam-alsa-capabilities, devjam-smt-manager
-Recommends: sudo, sox, flac, wl-clipboard, cfourcc, fclones, ffmpeg,
- mediainfo, mkvtoolnix, genisoimage, csvtool, libevtx-utils,
- systemd-container
+Depends: ${misc:Depends}, mawk | gawk
+Recommends: devjam-alsa-capabilities, devjam-smt-manager, sudo, sox, flac,
+ wl-clipboard, cfourcc, fclones, ffmpeg, mediainfo, mkvtoolnix,
+ genisoimage, csvtool, libevtx-utils, systemd-container
 Description: Scripts for audio and video, files and system upkeep
  Command line tools by devjam, grouped by task:
   - audio and video: aud-convert-codec, aud-convert-channels,

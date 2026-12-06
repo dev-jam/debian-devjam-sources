@@ -1,3 +1,14 @@
+devjam-tools (3.1-2) unstable; urgency=medium
+
+  * Depends no longer on devjam-debian-tools, devjam-alsa-capabilities
+    and devjam-smt-manager, which kept the commands of 2.x on upgrades:
+    devjam-debian-tools is no longer pulled in, the other two are
+    Recommends (Bob, 2026-12-06). Where they were installed
+    automatically, mark the ones to keep with apt-mark manual, or apt
+    autoremove may offer to remove them.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:58:58 +0100
+
 devjam-tools (3.1-1) unstable; urgency=medium
 
   * New upstream release 3.1: extract-microvideo quotes the file name

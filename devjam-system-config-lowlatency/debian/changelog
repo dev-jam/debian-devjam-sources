@@ -1,3 +1,11 @@
+devjam-system-config-lowlatency (1.28.6) unstable; urgency=medium
+
+  * Drop Recommends: devjam-tools. No file of this package uses a
+    command of devjam-tools, and devjam-tools pulled in the Debian
+    packaging tools on every low-latency system (Bob, 2026-12-06).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:58:58 +0100
+
 devjam-system-config-lowlatency (1.28.5) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package

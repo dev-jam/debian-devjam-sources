@@ -9,7 +9,7 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-system-c
 
 Package: devjam-system-config
 Architecture: all
-Depends: ${misc:Depends}
+Depends: ${misc:Depends}, devjam-tools
 Recommends: hstr
 Breaks: devjam-tools (<< 3.0-1~)
 Replaces: devjam-tools (<< 3.0-1~)
