@@ -73,7 +73,6 @@ be installed as is.
 | Package | Command | Help | Upstream |
 |---|---|---|---|
 | devjam-tools | `alsa-capabilities` | yes | Ronald van Engelen |
-| devjam-tools | `mkvdts2ac3` | yes | Jake Wharton, Chris Hoekstra |
 | devjam-tools | `smt-manager` | yes | Steven Barrett |
 
 ## No man page needed

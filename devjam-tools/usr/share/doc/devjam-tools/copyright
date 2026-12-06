@@ -6,11 +6,6 @@ Files: *
 Copyright: 2021-2026 Bob Rosbag <mail@bobrosbag.nl>
 License: GPL-3.0-or-later
 
-Files: usr/bin/mkvdts2ac3
-Copyright: 2011 Jake Wharton <jakewharton@gmail.com>
-           2011 Chris Hoekstra <chris.hoekstra@gmail.com>
-License: Apache-2.0
-
 Files: usr/bin/alsa-capabilities
 Copyright: 2021 Ronald van Engelen <r.v.engelen+alsacapabilities@gmail.com>
 License: GPL-3.0-or-later

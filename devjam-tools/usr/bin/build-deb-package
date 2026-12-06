@@ -265,7 +265,8 @@ build_source_package() {
         tar -xf "$orig" -C "$build_parent"
         unpacked=$(find "$build_parent" -mindepth 1 -maxdepth 1 -type d | head -n 1)
         build_dir="$build_parent/${source}-${upstream}"
-        mv "$unpacked" "$build_dir"
+        # uscan in git mode already names the directory <source>-<upstream>
+        [ "$unpacked" = "$build_dir" ] || mv "$unpacked" "$build_dir"
         rm -rf "$build_dir/debian"
         cp -a "$dir_path/debian" "$build_dir/"
         build_opts+=(-sa)

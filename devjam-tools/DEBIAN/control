@@ -1,5 +1,5 @@
 Package: devjam-tools
-Version: 2.16-1
+Version: 2.17-1
 Section: utils
 Priority: optional
 Architecture: all
@@ -13,8 +13,8 @@ Description: Scripts for packaging, audio and video, files and system upkeep
     bpo-build-host, bpo-resume, sbuild-local, appimage2deb,
     update-local-debs, update-artcraft-repo, nspawn, lb-build
   - audio and video: aud-convert-codec, aud-convert-channels,
-    vid-convert-codec, vid-convert-container, check-flac, mkvdts2ac3,
-    change-fourcc, alsa-capabilities, audio-monitor
+    vid-convert-codec, vid-convert-container, check-flac, change-fourcc,
+    alsa-capabilities, audio-monitor
   - files: duplicate checks with fclones, tar-all-files,
     copy-quoted-paths, csv2tsv, evtx2xml, extract-microvideo
   - system: smart-menu, smt-manager, fstrim-all, suspend and compositing
