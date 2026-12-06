@@ -1,3 +1,14 @@
+devjam-debian-tools (1.4.0) unstable; urgency=medium
+
+  * sbuild-local: with --output-dir, an orig tarball that is a symlink
+    (uscan links <source>_<version>.orig.tar.* to the tarball it
+    downloaded, which stays next to the source tree) is copied to the
+    output directory as the tarball itself and the link removed; moving
+    the link left it pointing nowhere (release-plugin.sh builds in
+    ~/git/deb-build).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 07 Dec 2026 00:22:06 +0100
+
 devjam-debian-tools (1.3.0) unstable; urgency=medium
 
   * update-artcraft-repo: also knows SolidCraft (community app,

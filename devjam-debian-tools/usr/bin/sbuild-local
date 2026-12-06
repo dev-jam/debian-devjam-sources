@@ -20,7 +20,9 @@
 # build log) go to DIR, and after a successful build the source package
 # files of this version (.dsc, .debian.tar.*, .orig.tar.*) are moved from
 # ../ to DIR as well. The orig tarball has to sit in ../ during the build:
-# dpkg-source looks for it next to the source tree.
+# dpkg-source looks for it next to the source tree. An orig that is a
+# symlink (uscan links <pkg>_<version>.orig.tar.* to the tarball it
+# downloaded) is copied to DIR as the tarball itself and the link removed.
 #
 # Requires in ~/.sbuildrc (same as build-bpo):
 #   $chroot_mode = 'unshare';
@@ -318,7 +320,19 @@ if [ "$out_dir" != "$build_dir" ]; then
                "$build_dir/${pkg_name}_${upstream_version}".orig.tar.*)
     shopt -u nullglob
     if [ "${#src_files[@]}" -gt 0 ]; then
-        mv -f -- "${src_files[@]}" "$out_dir"/
+        for f in "${src_files[@]}"; do
+            if [ -L "$f" ]; then
+                # uscan's orig is a relative symlink to the tarball it
+                # downloaded (<pkg>-<version>.tar.*), which stays here:
+                # moved, the link would point nowhere in the output dir.
+                # Put the tarball itself there under the orig name.
+                rm -f -- "$out_dir/${f##*/}"
+                cp --dereference -- "$f" "$out_dir"/
+                rm -f -- "$f"
+            else
+                mv -f -- "$f" "$out_dir"/
+            fi
+        done
         echo "Moved to $out_dir:"
         printf '    %s\n' "${src_files[@]##*/}"
     fi
