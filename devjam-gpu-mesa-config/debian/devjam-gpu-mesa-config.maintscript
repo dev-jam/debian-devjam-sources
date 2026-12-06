@@ -1,0 +1,1 @@
+mv_conffile /etc/profile.d/VULKAN_VIDEO_ON.sh /etc/profile.d/vulkan-video-on.sh 1.3-1~

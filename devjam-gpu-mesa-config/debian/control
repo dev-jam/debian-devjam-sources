@@ -1,0 +1,16 @@
+Source: devjam-gpu-mesa-config
+Section: graphics
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-mesa-config
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-mesa-config]
+
+Package: devjam-gpu-mesa-config
+Architecture: all
+Depends: ${misc:Depends}
+Description: Mesa optimizations for gl threads, DRI and video decoding/encoding
+ Mesa settings through drirc and environment variables: threaded GL,
+ no-error contexts, Intel compute class, MPEG-4 VA-API and Vulkan video
+ decoding and encoding on the ANV driver.

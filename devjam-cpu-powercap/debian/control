@@ -1,0 +1,16 @@
+Source: devjam-cpu-powercap
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-cpu-powercap
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-cpu-powercap]
+
+Package: devjam-cpu-powercap
+Architecture: all
+Depends: ${misc:Depends}
+Description: Read access to Intel RAPL energy counters
+ udev rule that makes the Intel RAPL powercap energy_uj attributes
+ readable for the monitoring group, so CPU power use can be shown without
+ root, for example by devjam-conky-system-monitor.

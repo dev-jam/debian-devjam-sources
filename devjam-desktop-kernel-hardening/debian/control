@@ -1,0 +1,17 @@
+Source: devjam-desktop-kernel-hardening
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-desktop-kernel-hardening
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-desktop-kernel-hardening]
+
+Package: devjam-desktop-kernel-hardening
+Architecture: all
+Depends: ${misc:Depends}
+Description: Kernel hardening sysctl settings for desktops
+ sysctl settings that harden the kernel without affecting latency: they
+ hide kernel pointers, harden the BPF JIT, restrict perf events,
+ maximise ASLR entropy, limit oops and warning loops, and protect FIFOs
+ and core dumps of setuid programs.

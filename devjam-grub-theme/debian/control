@@ -1,0 +1,15 @@
+Source: devjam-grub-theme
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-grub-theme
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-grub-theme]
+
+Package: devjam-grub-theme
+Architecture: all
+Depends: ${misc:Depends}
+Description: Grub boot theme by devjam
+ GRUB theme with fonts and distribution icons, installed in
+ /boot/grub/themes/debian and enabled through /etc/default/grub.d.

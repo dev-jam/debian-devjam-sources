@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = disappear ] || [ "$1" = abort-install ]; then
+    for f in /usr/bin/brave-browser-stable /usr/bin/brave-origin-stable; do
+        # our own file is already gone at this point
+        dpkg-divert --package brave-flags-wrapper --remove --rename "$f"
+    done
+fi
+
+#DEBHELPER#
