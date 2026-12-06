@@ -10,6 +10,10 @@
 #   - a change outside the packaging bumps the upstream part and resets the
 #     revision to 1 (1.4-3 -> 1.5-1);
 #   - a change only in the packaging bumps the revision (1.4-2 -> 1.4-3).
+# A native source package (debian/source/format 3.0 (native)) has no
+# revision (Policy 5.6.12) and uses X.Y.Z: Z takes the role of the revision
+# and is reset to 0 by an upstream bump (1.4.3 -> 1.5.0). At the conversion
+# X.Y-N becomes X.Y.(N+1), a revision step (1.4-2 -> 1.4.3).
 #   Packaging = DEBIAN/, usr/share/doc/<pkg>/ (copyright) and
 #   usr/share/lintian/overrides/ (what debian/ holds in a source package),
 #   and debian/ itself in a converted package.
@@ -24,6 +28,7 @@
 # Checks per package:
 #   - the last version step follows the rule, sorts higher and resets the
 #     revision after an upstream bump;
+#   - a native source package has a version without a hyphen;
 #   - no changes after the last version step (uncommitted ones included);
 #   - the version in the source equals the one in pool/, and pool/ holds
 #     exactly one version.
@@ -102,6 +107,11 @@ control_version() { sed -n 's/^Version:[[:space:]]*//p' | head -n1; }
 # True when package $2 is non-native (3.0 (quilt)) in commit $1
 quilt_at() { [ "$(git show "$1:$2/debian/source/format" 2>/dev/null)" = "3.0 (quilt)" ]; }
 
+# Upstream part and revision of a version: X.Y-N splits at the last hyphen,
+# a native X.Y.Z at the last dot
+upstream_of() { if [[ "$1" == *-* ]]; then printf '%s\n' "${1%-*}"; else printf '%s\n' "${1%.*}"; fi; }
+revision_of() { if [[ "$1" == *-* ]]; then printf '%s\n' "${1##*-}"; else printf '%s\n' "${1##*.}"; fi; }
+
 # Version of package $2 in commit $1: debian/changelog when the commit has
 # one, DEBIAN/control otherwise
 version_at() {
@@ -132,7 +142,7 @@ for pkg in */; do
         changed="$(git diff --name-only "$prev_c" "$c" -- "$pkg" | payload_only "$pkg")"
         quilt_at "$c" "$pkg" && changed=""
         nfiles=$(printf '%s' "$changed" | grep -c . || true)
-        up_old="${prev_ver%-*}" up_new="${ver%-*}"
+        up_old="$(upstream_of "$prev_ver")" up_new="$(upstream_of "$ver")"
         kind="revision"; [ "$up_new" != "$up_old" ] && kind="upstream"
 
         step_issue=""
@@ -142,6 +152,8 @@ for pkg in */; do
             step_issue="$nfiles payload file(s) changed, only the revision was bumped"
         elif [ "$kind" = upstream ] && [[ "$ver" == *-* ]] && [ "${ver##*-}" != 1 ]; then
             step_issue="upstream bumped, revision not reset to 1"
+        elif [ "$kind" = upstream ] && [[ "$ver" != *-* ]] && [ "$(revision_of "$ver")" != 0 ]; then
+            step_issue="upstream bumped, last number not reset to 0"
         fi
         # An upstream bump repairs an earlier broken step; a new broken step
         # replaces the open one
@@ -166,6 +178,11 @@ for pkg in */; do
         current="$(changelog_version < "$pkg/debian/changelog")"
     else
         current="$(control_version < "$pkg/DEBIAN/control")"
+    fi
+
+    # A native source package has no revision
+    if [ "$(cat "$pkg/debian/source/format" 2>/dev/null)" = "3.0 (native)" ] && [[ "$current" == *-* ]]; then
+        issues+=("native package with a revision: convert X.Y-N to X.Y.(N+1)")
     fi
 
     # A broken step without an upstream bump after it

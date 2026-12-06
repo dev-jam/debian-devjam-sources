@@ -1,13 +1,19 @@
-Package: devjam-debian-tools
-Version: 1.0-1
+Source: devjam-debian-tools
 Section: devel
-Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-debian-tools
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-debian-tools]
+
+Package: devjam-debian-tools
 Architecture: all
-Depends: curl, jq, ca-certificates, python3:any, mawk | gawk
-Recommends: sudo, gh, git, debian-keyring, devscripts, lintian, equivs, live-build, perl, dkms, debsecan
+Depends: ${misc:Depends}, curl, jq, ca-certificates, python3:any, mawk | gawk
+Recommends: sudo, gh, git, debian-keyring, devscripts, lintian, equivs,
+ live-build, perl, dkms, debsecan
 Breaks: devjam-tools (<< 3.0-1~)
 Replaces: devjam-tools (<< 3.0-1~)
-Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: Scripts for Debian package builds, apt repositories and live images
  Debian-specific command line tools by devjam, split off from devjam-tools:
   - package builds: build-deb-package, check-versions, bpo-build,
