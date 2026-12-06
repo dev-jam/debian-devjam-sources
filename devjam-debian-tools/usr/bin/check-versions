@@ -13,7 +13,9 @@
 # A native source package (debian/source/format 3.0 (native)) has no
 # revision (Policy 5.6.12) and uses X.Y.Z: Z takes the role of the revision
 # and is reset to 0 by an upstream bump (1.4.3 -> 1.5.0). At the conversion
-# X.Y-N becomes X.Y.(N+1), a revision step (1.4-2 -> 1.4.3).
+# X.Y-N becomes X.Y.(N+1), a revision step (1.4-2 -> 1.4.3). An old
+# version whose upstream part already has three numbers keeps only X.Y
+# (2.2.1-1 -> 2.2.2); that conversion step counts as a revision step too.
 #   Packaging = DEBIAN/, usr/share/doc/<pkg>/ (copyright) and
 #   usr/share/lintian/overrides/ (what debian/ holds in a source package),
 #   and debian/ itself in a converted package.
@@ -144,6 +146,12 @@ for pkg in */; do
         nfiles=$(printf '%s' "$changed" | grep -c . || true)
         up_old="$(upstream_of "$prev_ver")" up_new="$(upstream_of "$ver")"
         kind="revision"; [ "$up_new" != "$up_old" ] && kind="upstream"
+        # Conversion of X.Y.Z-N to native: the native X.Y.Z keeps X.Y of the
+        # old upstream part (2.2.1-1 -> 2.2.2), so this is a revision step
+        if [ "$kind" = upstream ] && [[ "$prev_ver" == *-* ]] && [[ "$ver" != *-* ]] \
+            && [[ "$up_old" == "$up_new".* ]]; then
+            kind="revision"
+        fi
 
         step_issue=""
         if ! dpkg --compare-versions "$ver" gt "$prev_ver"; then

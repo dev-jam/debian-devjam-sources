@@ -1,3 +1,12 @@
+devjam-debian-tools (1.2.0) unstable; urgency=medium
+
+  * check-versions: the conversion of a version whose upstream part has
+    three numbers to a native version that keeps X.Y of it (2.2.1-1 ->
+    2.2.2, brave-flags-wrapper) is a revision step, not an upstream step
+    without the last number reset to 0.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 21:45:13 +0100
+
 devjam-debian-tools (1.1.0) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
