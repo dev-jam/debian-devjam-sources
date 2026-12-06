@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The wrapper replaces /usr/bin/thunar; preinst diverts Thunar's binary
+# to /usr/bin/thunar.real, the path the wrapper runs.
+override_dh_auto_install:
+	dh_auto_install -- PREFIX=/usr
+	$(MAKE) install-wrapper PREFIX=/usr THUNAR_REAL=/usr/bin/thunar.real \
+		DESTDIR=$(CURDIR)/debian/devjam-thunar-actions

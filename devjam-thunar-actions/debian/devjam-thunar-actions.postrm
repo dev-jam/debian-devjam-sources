@@ -2,11 +2,12 @@
 set -e
 
 case "$1" in
-    remove|purge)
-
+    remove|purge|abort-install)
         dpkg-divert --package devjam-thunar-actions --remove --rename \
             --divert /usr/bin/thunar.real /usr/bin/thunar
         ;;
 esac
+
+#DEBHELPER#
 
 exit 0

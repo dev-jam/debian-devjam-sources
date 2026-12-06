@@ -1,0 +1,20 @@
+devjam-thunar-actions (3.9-1) unstable; urgency=medium
+
+  * Package the new upstream project thunar-actions
+    (https://github.com/dev-jam/thunar-actions), release 3.9, as a
+    non-native source package (3.0 (quilt)). Earlier versions up to
+    3.8-1 are in the git history of dev-jam/debian-packages.
+  * The installed files are the same as in 3.8-1, apart from two actions
+    that upstream 3.9 fixes; both called a command that no package
+    ships:
+    - "mediainfo" ran mediainfo-thunar, now mediainfo-gui-multi from
+      devjam-tools;
+    - "Extract microvideo from MVIMG" ran extract-microvideo-batch, now
+      extract-microvideo from devjam-tools once per selected file.
+  * postrm also removes the diversion of /usr/bin/thunar on
+    abort-install, so that a failed first install does not leave it
+    behind.
+  * debian/copyright: the translations in Thunar-su.desktop come from
+    Thunar's desktop entry (GPL-2.0-or-later).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 18:30:00 +0100
