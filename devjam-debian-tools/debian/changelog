@@ -1,3 +1,13 @@
+devjam-debian-tools (1.3.0) unstable; urgency=medium
+
+  * update-artcraft-repo: also knows SolidCraft (community app,
+    github.com/tangency-labs/solidcraft; old solvecraft debs count as
+    it) and the new official app AniCraft; the ArtCraft feed lists both.
+    Downloads must still come from the app's own repository, which the
+    script fixes per app (app_repo); the feed cannot point elsewhere.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 23:34:22 +0100
+
 devjam-debian-tools (1.2.0) unstable; urgency=medium
 
   * check-versions: the conversion of a version whose upstream part has

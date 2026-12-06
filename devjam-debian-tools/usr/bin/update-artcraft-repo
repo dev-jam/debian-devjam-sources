@@ -6,8 +6,10 @@
 #
 # Packages are recognised by their control fields (dpkg-deb -f), not by file name.
 # Latest versions: ArtCraft API release feed first, GitHub releases as fallback (the same
-# order ArtCraft Launcher uses). Downloads must come from github.com/storytold/<app>/releases
-# and are checked against their published SHA-256 before anything is replaced.
+# order ArtCraft Launcher uses). Downloads must come from the releases of the app's own
+# GitHub repository, fixed in this script (github.com/storytold/<app>, or the repository of
+# a community app), and are checked against their published SHA-256 before anything is
+# replaced.
 # New debs are stored as <package>_<version>_<arch>.deb next to the old one.
 # Old debs are deleted (public releases, easy to download again); with --keep they are
 # moved to <repo>.superseded instead.
@@ -25,10 +27,20 @@ POST_CMD=""            # e.g. a command that regenerates the repository index
 FEED_URL="https://api.storyteller.ai/v1/craft_apps/release_info"
 GITHUB_OWNER="storytold"
 # Official apps of the Craft App Suite (all under github.com/storytold), in the order of
-# ArtCraft Launcher's catalog (crates/core/src/catalog.rs). The community app SolidCraft
-# (tangency-labs/solidcraft) is left out: downloads must come from github.com/storytold.
-CRAFT_APPS="photocraft vectorcraft filmcraft lightcraft pdfcraft effectcraft designcraft figcraft wordcraft soundcraft deckcraft cadcraft gridcraft texturecraft materialcraft craft-anything"
+# ArtCraft Launcher's catalog (crates/core/src/catalog.rs); anicraft is newer than that list.
+# Then the community apps of the ArtCraft feed this script knows, each with its repository
+# in app_repo below. SolidCraft was called SolveCraft before; old solvecraft debs count as it.
+CRAFT_APPS="photocraft vectorcraft filmcraft lightcraft pdfcraft effectcraft designcraft figcraft wordcraft soundcraft deckcraft cadcraft gridcraft texturecraft materialcraft craft-anything anicraft solidcraft"
 CRAFT_COUNT="$(wc -w <<< "$CRAFT_APPS")"
+
+# GitHub repository (owner/name) of an app id; downloads must come from its releases.
+app_repo() {
+    case "$1" in
+        artcraft-launcher) echo "$GITHUB_OWNER/craft-launcher" ;;
+        solidcraft)        echo "tangency-labs/solidcraft" ;;
+        *)                 echo "$GITHUB_OWNER/$1" ;;
+    esac
+}
 
 usage() {
     cat <<EOF
@@ -214,7 +226,7 @@ resolve_from_feed() { # app-id asset-arch
     local id="$1" arch="$2" feed="$WORKDIR/feed.json"
     [ -s "$feed" ] || return 1
     jq -er --arg id "$id" --arg re "$(asset_regex "$1" "$arch")" \
-           --arg base "https://github.com/$GITHUB_OWNER/$id/releases/download/" '
+           --arg base "https://github.com/$(app_repo "$id")/releases/download/" '
         .release_info.apps[$id].latest_release
         | select(. != null and (.prerelease // false) == false)
         | .assets[]?
@@ -253,7 +265,7 @@ fi
 declare -A LOCAL_VER=() LOCAL_FILE=()
 while IFS= read -r -d '' deb; do
     pkg="$(dpkg-deb -f "$deb" Package 2>/dev/null | tr '[:upper:]' '[:lower:]')" || continue
-    case " $CRAFT_APPS artcraft-launcher printcraft " in *" $pkg "*) ;; *) continue ;; esac
+    case " $CRAFT_APPS artcraft-launcher printcraft solvecraft " in *" $pkg "*) ;; *) continue ;; esac
     ver="$(dpkg-deb -f "$deb" Version)"
     arch="$(dpkg-deb -f "$deb" Architecture)"
     key="$pkg|$arch"
@@ -267,6 +279,7 @@ HOST_ARCH="$(dpkg --print-architecture)"
 for id in $WANTED; do
     key="$id|$HOST_ARCH"
     [ "$id" = "pdfcraft" ] && [ -n "${LOCAL_VER[printcraft|$HOST_ARCH]:-}" ] && continue
+    [ "$id" = "solidcraft" ] && [ -n "${LOCAL_VER[solvecraft|$HOST_ARCH]:-}" ] && continue
     if [ -z "${LOCAL_VER[$key]:-}" ]; then LOCAL_VER[$key]="none"; LOCAL_FILE[$key]=""; fi
 done
 
@@ -279,9 +292,11 @@ for key in $(printf '%s\n' "${!LOCAL_VER[@]}" | sort); do
     pkg="${key%%|*}" arch="${key#*|}"
     old_ver="${LOCAL_VER[$key]}" old_file="${LOCAL_FILE[$key]}"
 
-    # pdfcraft was called printcraft before; the release stems follow the new name
-    id="$pkg"; [ "$pkg" = "printcraft" ] && id="pdfcraft"
-    if [ "$id" = "artcraft-launcher" ]; then repo="$GITHUB_OWNER/craft-launcher"; else repo="$GITHUB_OWNER/$id"; fi
+    # pdfcraft was called printcraft before, solidcraft solvecraft; the release stems
+    # follow the new names
+    id="$pkg"
+    case "$pkg" in printcraft) id="pdfcraft" ;; solvecraft) id="solidcraft" ;; esac
+    repo="$(app_repo "$id")"
 
     if ! asset_arch="$(deb_arch_to_asset "$arch")"; then
         printf '%-20s %-8s %s\n' "$pkg" "$arch" "${Y}skipped: no release builds for this architecture${N}"; continue
