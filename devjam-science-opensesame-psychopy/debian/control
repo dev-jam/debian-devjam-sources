@@ -1,0 +1,23 @@
+Source: devjam-science-opensesame-psychopy
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-opensesame-psychopy
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-opensesame-psychopy]
+
+Package: devjam-science-opensesame-psychopy
+Architecture: all
+Depends: ${misc:Depends}, devjam-science-tools
+Description: OpenSesame Launcher with PsychoPy
+ Desktop launchers for OpenSesame, PsychoPy, PsychoPy Studio and Sigmund
+ Analyst in the PsychoPy environment in /opt/psychopy, including an
+ OpenSesame launcher that runs as a user service with real-time
+ priority. In experiment mode (devjam-science-experiment-mode) that
+ OpenSesame runs on the isolated CPU cores; manage-opensesame-affinity
+ sets other CPUs.
+ .
+ opensesamerun-psychopy runs an experiment without the GUI, as a
+ replacement for opensesamerun, which no longer works in OpenSesame 4.1.
+ It needs the Experiment Manager plugin in the PsychoPy environment.

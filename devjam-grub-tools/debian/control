@@ -1,0 +1,17 @@
+Source: devjam-grub-tools
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-grub-tools
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-grub-tools]
+
+Package: devjam-grub-tools
+Architecture: all
+Depends: ${misc:Depends}
+Description: Grub boot items by devjam
+ Extra GRUB menu entries: Rescuezilla, Clonezilla, Super GRUB2 Disk,
+ a hardware info screen, booting ISO images from a boot-isos directory
+ on the local filesystem, on any filesystem or on one filesystem chosen
+ by UUID in /etc/default/grub.d/bootisos.cfg, and shutdown/reboot.

@@ -1,0 +1,25 @@
+Source: devjam-science-tools
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-tools
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-tools]
+
+Package: devjam-science-tools
+Architecture: all
+Depends: ${misc:Depends}, inxi, hardinfo2, fastfetch, udev, shared-mime-info,
+ desktop-file-utils, hicolor-icon-theme, curl, ca-certificates, mawk | gawk
+Recommends: sudo
+Suggests: git, psychtoolbox-3
+Breaks: devjam-tools (<< 3.0-1~)
+Replaces: devjam-tools (<< 3.0-1~)
+Description: Tools and file types for lab computers
+ Tools for lab computers: print-system-information (hardware and
+ software report), install-psychopy-opensesame, update-psychopy-installer,
+ update-tobii-etm, make-osexp, setup-user-links and ptb-update (installs
+ the udev rules and limits of Psychtoolbox in /etc). It also provides
+ MIME types and icons for OpenSesame and PsychoPy experiments, udev
+ rules for Teensy boards and a fixed desktop entry for Tobii Pro Eye
+ Tracker Manager.

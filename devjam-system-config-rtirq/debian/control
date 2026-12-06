@@ -1,0 +1,25 @@
+Source: devjam-system-config-rtirq
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-system-config-rtirq
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-system-config-rtirq]
+
+Package: devjam-system-config-rtirq
+Architecture: all
+Depends: ${misc:Depends}, rtirq
+Breaks: devjam-science-experiment-mode-rtirq (<< 1.47-1~)
+Replaces: devjam-science-experiment-mode-rtirq (<< 1.47-1~)
+Description: Real-time IRQ priorities (rtirq) for deterministic timing
+ rtirq configuration for computers with deterministic timing for
+ EEG, button boxes and audio-visual stimuli: audio, USB, parallel port
+ and Intel GPU interrupts get real-time priorities. /etc/rtirq.conf of
+ the rtirq package is diverted and replaced by this configuration.
+ rtirq needs threaded IRQs (a PREEMPT_RT kernel or the kernel parameter
+ threadirqs). verify-rtirq shows the priorities rtirq set and
+ check-rt-processes lists all real-time threads.
+ .
+ Works on its own, without experiment mode. devjam-science-experiment-mode
+ can limit rtirq to experiment mode (switch-rtirq).

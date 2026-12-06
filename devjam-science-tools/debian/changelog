@@ -1,0 +1,20 @@
+devjam-science-tools (2.9.2) unstable; urgency=medium
+
+  * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
+    (debian/), built with dpkg-buildpackage and debhelper, so that "apt
+    source" works for it. Earlier versions up to 2.9-1 are in the git
+    history of dev-jam/debian-packages.
+  * Native version without a Debian revision (Policy 5.6.12): X.Y.Z,
+    where Z goes up for a change only in debian/ and Y (or X) for a
+    change of the installed files. 2.9-1 becomes 2.9.2; the installed
+    files are unchanged.
+  * The maintainer scripts move to debian/, with #DEBHELPER# for the
+    parts debhelper adds.
+  * dh_icons adds a call to update-icon-caches for the icons at the top
+    of /usr/share/icons; that script skips anything that is not a
+    directory, so it changes nothing.
+  * dh_strip_nondeterminism sets the time stamps in three PNG icons
+    (tIME, and date:create/date:modify in two of them) to the date of
+    this changelog entry; the image data is unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:11:05 +0100

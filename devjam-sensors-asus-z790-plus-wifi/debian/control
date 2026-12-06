@@ -1,0 +1,16 @@
+Source: devjam-sensors-asus-z790-plus-wifi
+Section: utils
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-sensors-asus-z790-plus-wifi
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-sensors-asus-z790-plus-wifi]
+
+Package: devjam-sensors-asus-z790-plus-wifi
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: lm-sensors
+Description: lm-sensor config for the ASUS TUF Gaming Z790-Plus WIFI mainboard
+ lm-sensors configuration with labels, scale factors and limits for the
+ sensors of the ASUS TUF Gaming Z790-Plus WIFI mainboard.

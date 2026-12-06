@@ -1,0 +1,25 @@
+Source: devjam-science-opensesame-rt
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-opensesame-rt
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-opensesame-rt]
+
+Package: devjam-science-opensesame-rt
+Architecture: all
+Depends: ${misc:Depends}, python3-opensesame
+Recommends: devjam-system-config-lowlatency
+Suggests: devjam-science-experiment-mode
+Description: OpenSesame launcher with real-time priority
+ A desktop launcher that starts OpenSesame from the python3-opensesame
+ package as a user service with real-time priority. In experiment mode
+ (devjam-science-experiment-mode) that OpenSesame runs on the isolated CPU
+ cores; manage-opensesame-rt-affinity sets other CPUs.
+ .
+ The service needs the real-time limits of devjam-system-config-lowlatency
+ (rtprio 95 and unlimited memlock for the audio group); without them it
+ does not start. This package does for the OpenSesame installed with apt
+ what devjam-science-opensesame-psychopy does for the one in the PsychoPy
+ environment in /opt/psychopy.

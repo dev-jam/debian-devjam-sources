@@ -1,0 +1,13 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# Start, not restart, after an upgrade (experiment-mode-cpus.service stays
+# active once it ran), and no stop before it.
+override_dh_installsystemd:
+	dh_installsystemd --no-restart-after-upgrade --no-stop-on-upgrade
+
+# The units point to README.md (Documentation=file:///...README.md).
+override_dh_compress:
+	dh_compress -XREADME.md

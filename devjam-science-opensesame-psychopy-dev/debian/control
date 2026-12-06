@@ -1,0 +1,27 @@
+Source: devjam-science-opensesame-psychopy-dev
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-opensesame-psychopy-dev
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-opensesame-psychopy-dev]
+
+Package: devjam-science-opensesame-psychopy-dev
+Architecture: all
+Depends: ${misc:Depends}, devjam-science-tools (>= 2.6-1)
+Description: OpenSesame Launcher with the PsychoPy dev environment
+ Desktop launchers for OpenSesame and Sigmund Analyst in the PsychoPy
+ dev environment in /opt/psychopy/PsychoPy-dev, made with
+ "install-psychopy-opensesame --dev" (Python 3.13, PsychoPy from its git
+ dev branch, the dev-jam plugins from git). For testing next to
+ devjam-science-opensesame-psychopy, not for data collection. It includes
+ an OpenSesame launcher that runs as a user service with real-time
+ priority; in experiment mode that OpenSesame runs on the isolated CPU
+ cores.
+ .
+ opensesamerun-psychopy-dev runs an experiment without the GUI in the
+ dev environment. It needs the Experiment Manager plugin there.
+ .
+ There is no PsychoPy launcher: the dev environment has no psychopy_app,
+ so the PsychoPy GUI does not start.

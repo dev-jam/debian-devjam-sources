@@ -1,0 +1,2 @@
+rm_conffile /etc/grub.d/52_rescatux 1.28-1~
+rm_conffile /etc/grub.d/56_memtest86 1.28-1~

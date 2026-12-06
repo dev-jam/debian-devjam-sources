@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+case "$1" in
+	remove|purge)
+
+		# Reload udev rules and trigger events
+		if command -v udevadm >/dev/null 2>&1; then
+			udevadm control --reload || true
+			udevadm trigger || true
+		fi
+
+		# Reload systemd daemon
+		if command -v systemctl >/dev/null 2>&1; then
+			systemctl daemon-reload || true
+		fi
+
+		# Regenerate grub.cfg (the GRUB drop-in itself is only removed on purge)
+		if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+			update-grub || true
+		fi
+		;;
+esac
+
+exit 0

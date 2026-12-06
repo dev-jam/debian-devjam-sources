@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+case "$1" in
+    remove)
+        if [ -d /run/systemd/system ]; then
+            systemctl --system daemon-reload >/dev/null || true
+
+            # irqbalance loses the experiment mode drop-in, rtirq is no
+            # longer limited to experiment mode. deb-systemd-invoke only
+            # (re)starts units that are enabled or running, and honours
+            # policy-rc.d.
+            deb-systemd-invoke restart 'irqbalance.service' 'rtirq.service' >/dev/null 2>&1 || true
+        fi
+
+        if command -v udevadm >/dev/null 2>&1; then
+            udevadm control --reload || true
+        fi
+
+        # /etc/grub.d/11_experiment_mode stays until purge, but adds no
+        # entries without /usr/lib/devjam/experiment-mode/grub-entries.
+        if command -v update-grub >/dev/null 2>&1; then
+            update-grub 2>/dev/null || true
+        fi
+        ;;
+esac
+
+exit 0

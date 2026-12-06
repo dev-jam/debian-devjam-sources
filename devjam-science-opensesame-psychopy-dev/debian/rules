@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The user service is started from the desktop entry (systemctl --user),
+# not at every login: ship it without enabling it.
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable

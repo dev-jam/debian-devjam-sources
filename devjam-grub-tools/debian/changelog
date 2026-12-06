@@ -1,0 +1,25 @@
+devjam-grub-tools (1.30.2) unstable; urgency=medium
+
+  * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
+    (debian/), built with dpkg-buildpackage and debhelper, so that "apt
+    source" works for it. Earlier versions up to 1.30-1 are in the git
+    history of dev-jam/debian-packages.
+  * Native version without a Debian revision (Policy 5.6.12): X.Y.Z,
+    where Z goes up for a change only in debian/ and Y (or X) for a
+    change of the installed files. 1.30-1 becomes 1.30.2; the installed
+    files are unchanged.
+  * The maintainer scripts move to debian/, with #DEBHELPER# for the
+    parts debhelper adds.
+  * The dpkg-maintscript-helper calls move to
+    debian/devjam-grub-tools.maintscript, from which dh_installdeb
+    writes the same calls into the scripts (at the place #DEBHELPER# now
+    takes); the lintian override for calling the helper directly is no
+    longer needed.
+  * Source lintian override for the prebuilt Super Grub2 Disk EFI image,
+    shipped as released and booted from the GRUB menu.
+  * debian/copyright: a Files paragraph for the Super Grub2 Disk images
+    in boot/tools (GPL-3.0-or-later, Adrian Gibanel Lopez, built from
+    GNU GRUB 2.06); they were covered by the paragraph for Bob's own
+    files.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:11:05 +0100
