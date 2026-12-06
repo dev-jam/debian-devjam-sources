@@ -1,11 +1,13 @@
 Package: devjam-plasma-defaults
-Version: 1.1-2
+Version: 1.2-1
 Section: kde
 Priority: optional
 Architecture: all
 Depends: devjam-wallpapers
 Recommends: sddm-theme-breeze
 Enhances: plasma-desktop
+Breaks: devjam-tools (<< 3.0-1~)
+Replaces: devjam-tools (<< 3.0-1~)
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: KDE Plasma defaults by devjam
  System-wide defaults in /etc/xdg for KDE Plasma and its applications.
@@ -23,3 +25,7 @@ Description: KDE Plasma defaults by devjam
   - SDDM theme Breeze (/etc/sddm.conf.d/10-devjam-theme.conf)
   - SDDM starts the X server with -keeptty, which systemd-logind
     integration needs (/etc/sddm.conf.d/20-devjam-x11.conf)
+ .
+ Two commands: plasma-restart (also in the menu as "Restart Plasma")
+ restarts plasmashell, and apply-plasma-theme sets the CLS wallpaper on
+ the desktop.

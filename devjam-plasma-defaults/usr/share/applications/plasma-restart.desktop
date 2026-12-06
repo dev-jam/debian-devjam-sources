@@ -1,0 +1,9 @@
+[Desktop Entry]
+Exec=plasma-restart
+Icon=system-reboot
+Name=Restart Plasma
+StartupNotify=false
+Terminal=false
+Type=Application
+Categories=HardwareSettings;System;Settings;
+Keywords=plasma;kde;plasmashell;kwin;desktop;restart;reload;
