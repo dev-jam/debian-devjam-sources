@@ -1,3 +1,15 @@
+devjam-thunar-actions (3.11-1) unstable; urgency=medium
+
+  * New upstream release 3.11: "Convert stereo audio files to mono" was
+    the name of the action that converts mono to stereo; it is now
+    "Convert mono audio files to stereo", and a new action converts
+    stereo to mono. The lz4 action no longer says gzip in its name,
+    "Concatenate text files" writes merged_<date_time>.txt instead of
+    uca.xml.new, and "Copies the contents of the selected file to the
+    clipboard" works again (it quoted the path twice).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 22:39:10 +0100
+
 devjam-thunar-actions (3.10-1) unstable; urgency=medium
 
   * New upstream release 3.10: the actions "Run Matlab in the background",
