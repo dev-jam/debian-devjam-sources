@@ -1,12 +1,18 @@
-Package: devjam-rt-launcher
-Version: 1.0-1
+Source: devjam-rt-launcher
 Section: utils
-Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13), python3:any <!nocheck>
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/rt-launcher
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-rt-launcher
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-rt-launcher]
+
+Package: devjam-rt-launcher
 Architecture: all
-Depends: python3, python3-pyqt6, systemd
+Depends: ${misc:Depends}, python3, python3-pyqt6, systemd
 Recommends: devjam-system-config-lowlatency
 Suggests: devjam-science-experiment-mode
-Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: Start applications with real-time priority in Plasma
  rt-launcher shows the applications of the start menu in a window and
  starts the chosen one with real-time priority (SCHED_RR 40, as OpenSesame

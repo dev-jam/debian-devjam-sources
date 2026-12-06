@@ -1,8 +1,13 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: devjam-rt-launcher
-Source: https://github.com/dev-jam/debian-packages/tree/main/devjam-rt-launcher
+Upstream-Name: rt-launcher
+Upstream-Contact: Bob Rosbag <mail@bobrosbag.nl>
+Source: https://github.com/dev-jam/rt-launcher
 
 Files: *
+Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
+License: GPL-3.0-or-later
+
+Files: debian/*
 Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
 License: GPL-3.0-or-later
 
