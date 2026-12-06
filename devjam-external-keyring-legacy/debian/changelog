@@ -1,3 +1,11 @@
+devjam-external-keyring-legacy (1.5.3) unstable; urgency=medium
+
+  * debian/install: drop "usr", a directory that is not in git (only an
+    empty leftover of the DEBIAN/ tree was), so the package builds from
+    a fresh clone. The installed files are unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 23:13:04 +0100
+
 devjam-external-keyring-legacy (1.5.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
