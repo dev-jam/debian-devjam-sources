@@ -1,0 +1,24 @@
+Source: devjam-gpu-x11-xlibre-amdgpu
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-xlibre-amdgpu
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-xlibre-amdgpu]
+
+Package: devjam-gpu-x11-xlibre-amdgpu
+Architecture: all
+Depends: ${misc:Depends},
+ xserver-xlibre-video-amdgpu | xserver-xorg-video-amdgpu
+Recommends: xlibre, devjam-gpu-x11-xlibre-dmabuf
+Conflicts: devjam-gpu-x11-xlibre-modesetting
+Description: Use the amdgpu DDX of XLibre on AMD GPUs
+ X11 OutputClass section that selects the amdgpu DDX for GPUs on the
+ amdgpu kernel driver, with TearFree enabled. This is the alternative
+ to devjam-gpu-x11-xlibre-modesetting, which selects the modesetting
+ driver for the same GPUs; the two packages cannot be installed
+ together. Variable refresh rate and async flips on secondary outputs
+ are available through devjam-gpu-x11-xlibre-vrr and
+ devjam-gpu-x11-xlibre-asyncflip; atomic mode setting is not supported
+ by the amdgpu DDX.

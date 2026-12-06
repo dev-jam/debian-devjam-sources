@@ -1,0 +1,20 @@
+Source: devjam-live-boot-hooks
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-live-boot-hooks
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-live-boot-hooks]
+
+Package: devjam-live-boot-hooks
+Architecture: all
+Depends: ${misc:Depends}
+Description: Boot hooks for dev-jam Debian Live images
+ Shell hooks for Debian Live images that configure autologin and the
+ default session for several desktops (KDE, GNOME, Xfce, Cinnamon, MATE,
+ LXQt, LXDE, Budgie, Openbox, Kodi) on X11 or Wayland, switch
+ compositing on or off, and set up the XLibre modesetting driver (with
+ atomic mode setting and async flips on secondary outputs, optionally
+ with variable refresh rate).
+ The hooks are installed in /usr/share/devjam/hooks.

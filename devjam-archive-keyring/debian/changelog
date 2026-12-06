@@ -1,0 +1,12 @@
+devjam-archive-keyring (1.43.2) unstable; urgency=medium
+
+  * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
+    (debian/), built with dpkg-buildpackage and debhelper, so that "apt
+    source" works for it. Earlier versions up to 1.43-1 are in the git
+    history of dev-jam/debian-packages.
+  * Native version without a Debian revision (Policy 5.6.12): X.Y.Z,
+    where Z goes up for a change only in debian/ and Y (or X) for a
+    change of the installed files. 1.43-1 becomes 1.43.2; the installed
+    files are unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 20:27:26 +0100

@@ -1,0 +1,16 @@
+Source: devjam-science-tools-matlab
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-tools-matlab
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-tools-matlab]
+
+Package: devjam-science-tools-matlab
+Architecture: all
+Depends: ${misc:Depends}
+Description: MATLAB launchers and service menus
+ Desktop launchers for MATLAB with and without Psychtoolbox and OpenGL,
+ service menus to run a MATLAB script in the background or as a
+ Psychtoolbox experiment, and the matching command line wrappers.

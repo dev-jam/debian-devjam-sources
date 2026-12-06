@@ -1,0 +1,18 @@
+Source: devjam-archive-keyring
+Section: misc
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-archive-keyring
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-archive-keyring]
+
+Package: devjam-archive-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Description: Signing keys for the dev-jam apt repositories
+ OpenPGP keys that sign the dev-jam apt repository
+ (https://dev-jam.github.io/debian/, dev-jam.asc) and the dev-jam
+ external repository (https://dev-jam.github.io/debian-external/,
+ dev-jam-external.asc), installed in /usr/share/keyrings for use with
+ Signed-By in deb822 .sources files.

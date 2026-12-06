@@ -1,0 +1,17 @@
+Source: devjam-gpu-x11-xlibre-modesetting-atomic
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-xlibre-modesetting-atomic
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-xlibre-modesetting-atomic]
+
+Package: devjam-gpu-x11-xlibre-modesetting-atomic
+Architecture: all
+Depends: ${misc:Depends}, devjam-gpu-x11-xlibre-modesetting
+Recommends: xlibre
+Description: Atomic mode setting for the modesetting driver of XLibre
+ X11 OutputClass section that enables atomic mode setting in the
+ modesetting driver (default: off). Atomic mode setting needs XLibre or
+ a patched Xorg.

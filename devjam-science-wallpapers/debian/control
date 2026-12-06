@@ -1,0 +1,18 @@
+Source: devjam-science-wallpapers
+Section: graphics
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-wallpapers
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-wallpapers]
+
+Package: devjam-science-wallpapers
+Architecture: all
+Depends: ${misc:Depends}
+Description: CLS lab desktop wallpapers for normal and experiment mode
+ Desktop wallpapers for the lab computers that show whether the system
+ runs in normal mode or in experiment mode, with short instructions on
+ where to save research data and how to print system information.
+ Available in 1920x1080 and 3840x2160, installed in
+ /usr/share/wallpapers/cls.

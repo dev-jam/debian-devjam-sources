@@ -1,0 +1,18 @@
+Source: devjam-gpu-x11-xlibre-modesetting
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-xlibre-modesetting
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-xlibre-modesetting]
+
+Package: devjam-gpu-x11-xlibre-modesetting
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: xlibre, devjam-gpu-x11-xlibre-dmabuf
+Description: Use the modesetting driver of XLibre on Intel and AMD GPUs
+ X11 OutputClass section that selects the built-in modesetting driver
+ for GPUs on the i915, xe and amdgpu kernel drivers, instead of the
+ intel or amdgpu DDX. TearFree is enabled by default in the modesetting
+ driver of XLibre.

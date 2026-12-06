@@ -1,0 +1,18 @@
+Source: devjam-external-keyring
+Section: misc
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-external-keyring
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-external-keyring]
+
+Package: devjam-external-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Description: OpenPGP keys for external apt repositories
+ Signing keys of third-party apt repositories used on dev-jam systems,
+ such as Signal, Syncthing, OnlyOffice, Nextcloud Office, XanMod,
+ Liquorix, XLibre, Waydroid, SR Research, ArtCraft, the GitHub CLI and
+ the OpenSesame (cogscinl) PPA, installed in /usr/share/keyrings for use
+ with Signed-By in deb822 .sources files.

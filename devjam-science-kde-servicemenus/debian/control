@@ -1,0 +1,16 @@
+Source: devjam-science-kde-servicemenus
+Section: kde
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-kde-servicemenus
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-kde-servicemenus]
+
+Package: devjam-science-kde-servicemenus
+Architecture: all
+Depends: ${misc:Depends}, devjam-science-tools
+Recommends: dolphin, krusader
+Description: KDE Service Menu items for science by devjam
+ Dolphin and Krusader service menu that packs a folder as an OpenSesame
+ experiment (.osexp).

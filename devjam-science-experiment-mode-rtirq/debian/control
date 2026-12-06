@@ -1,0 +1,18 @@
+Source: devjam-science-experiment-mode-rtirq
+Section: oldlibs
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-experiment-mode-rtirq
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-experiment-mode-rtirq]
+
+Package: devjam-science-experiment-mode-rtirq
+Architecture: all
+Depends: ${misc:Depends}, devjam-science-experiment-mode
+Description: Transitional package for devjam-science-experiment-mode
+ This package has been split into devjam-science-experiment-mode
+ (experiment mode, including switch-rtirq) and
+ devjam-system-config-rtirq (the rtirq configuration, which can also be
+ installed without experiment mode). It pulls in both packages and can
+ be removed safely.

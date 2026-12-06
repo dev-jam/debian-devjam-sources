@@ -1,0 +1,19 @@
+Source: devjam-gpu-x11-xlibre-vrr
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-xlibre-vrr
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-xlibre-vrr]
+
+Package: devjam-gpu-x11-xlibre-vrr
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: xlibre
+Description: Variable refresh rate for the modesetting and amdgpu drivers
+ X11 OutputClass section that enables variable refresh rate in the
+ modesetting driver of XLibre or the amdgpu DDX (default: off). VRR is
+ only used by fullscreen applications that flip via the Present
+ extension on a VRR-capable display. Not recommended for experiments
+ that need a fixed refresh rate.
