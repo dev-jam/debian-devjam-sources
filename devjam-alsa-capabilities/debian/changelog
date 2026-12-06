@@ -1,0 +1,9 @@
+devjam-alsa-capabilities (2.2.2-1) unstable; urgency=medium
+
+  * New package: alsa-capabilities by Ronald van Engelen, release 2.2.2
+    from https://gitlab.com/sonida/alsa-capabilities, built from the
+    upstream tarball. Until now devjam-tools (up to 2.17-1) carried a copy
+    of the same script; the installed /usr/bin/alsa-capabilities is
+    unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 18:00:00 +0100

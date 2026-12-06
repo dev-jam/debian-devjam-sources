@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# The upstream Makefile only makes release tarballs, and its install
+# target needs git and pandoc; the script is installed with
+# debian/install instead, and its check target needs shellcheck.
+override_dh_auto_build override_dh_auto_install override_dh_auto_test:
