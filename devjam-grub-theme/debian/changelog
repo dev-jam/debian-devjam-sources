@@ -1,3 +1,23 @@
+devjam-grub-theme (1.2.0) unstable; urgency=medium
+
+  * Update the theme to distro-grub-themes master (themes/debian.tar of
+    commit ebbd174, 2024-12-21; it was 2.8): 11 new distribution icons
+    (alma, archcraft, chromeos, linuxlite, nix, nixos, nobara, parabola,
+    silverblue, ultramarine, vanillaos), new lubuntu and centos icons.
+    theme.txt is upstream's too now, without the local adaptations: the
+    boot menu is 55% wide and 65% high (was 65% and 50%), the countdown
+    says "Selected OS will start in %d seconds" (was "Debian will start
+    in %d seconds").
+  * debian/copyright: the theme is the Debian theme of distro-grub-themes
+    by Adrian Środoń (GPL-3.0-only); the Terminus fonts are under
+    OFL-1.1, the Ubuntu fonts under the Ubuntu Font Licence 1.0. Before,
+    everything was listed as GPL-3.0-or-later by Bob.
+  * debian/install: drop "usr", a directory that is not in git (only an
+    empty leftover of the DEBIAN/ tree was), so the package builds from
+    a fresh clone.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 23:20:00 +0100
+
 devjam-grub-theme (1.1.9) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
