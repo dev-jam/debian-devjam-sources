@@ -1,0 +1,23 @@
+Source: devjam-live-config
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-live-config
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-live-config]
+
+Package: devjam-live-config
+Architecture: all
+Depends: ${misc:Depends}, live-config
+Description: Debian Live session settings by devjam
+ Settings that only apply to a Debian Live session, through live-config:
+ .
+  - live-config component devjam-no-wallet: no password storage in the
+    live session. KWallet is switched off (no first-use wizard, no Secret
+    Service API) and GNOME Keyring can neither be started by systemd, by
+    D-Bus activation nor by the GNOME/MATE autostart files. Everything is
+    written to the live root, so an installed system keeps KWallet with
+    its first-use wizard.
+  - the groups of the live user (LIVE_USER_DEFAULT_GROUPS), including
+    psychopy, psychtoolbox, dialout and lp for lab hardware.

@@ -1,0 +1,17 @@
+Source: devjam-gpu-chromium-config
+Section: web
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-chromium-config
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-chromium-config]
+
+Package: devjam-gpu-chromium-config
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: chromium
+Description: GPU acceleration flags for Chromium
+ Default command line flags for Chromium in /etc/chromium.d that enable
+ VA-API video decoding and encoding, GPU compositing and rasterization,
+ and the Vulkan/ANGLE backend.

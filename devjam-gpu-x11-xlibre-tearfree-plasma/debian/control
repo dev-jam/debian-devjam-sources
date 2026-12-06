@@ -1,0 +1,17 @@
+Source: devjam-gpu-x11-xlibre-tearfree-plasma
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-xlibre-tearfree-plasma
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-xlibre-tearfree-plasma]
+
+Package: devjam-gpu-x11-xlibre-tearfree-plasma
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: xlibre
+Description: Let the X server handle vsync for KWin
+ Disables sync to vblank in KWin and Qt Quick on X11, so the modesetting
+ driver of XLibre (or a recent unreleased Xorg) handles vsync and
+ TearFree instead.
