@@ -5,12 +5,17 @@
 # against the version rule and against the debs published in the apt
 # repository checkout.
 #
-# Version rule (Debian Policy 5.6.12, applied to dpkg-deb package trees):
+# Version rule (Debian Policy 5.6.12, applied to dpkg-deb package trees and
+# to the packages converted to debian/ source packages):
 #   - a change outside the packaging bumps the upstream part and resets the
 #     revision to 1 (1.4-3 -> 1.5-1);
 #   - a change only in the packaging bumps the revision (1.4-2 -> 1.4-3).
 #   Packaging = DEBIAN/, usr/share/doc/<pkg>/ (copyright) and
-#   usr/share/lintian/overrides/ (what debian/ holds in a source package).
+#   usr/share/lintian/overrides/ (what debian/ holds in a source package),
+#   and debian/ itself in a converted package.
+# The version is read from debian/changelog when the package has one, and
+# from DEBIAN/control otherwise, so the history of a package continues
+# across its conversion.
 #
 # Checks per package:
 #   - the last version step follows the rule, sorts higher and resets the
@@ -83,22 +88,35 @@ fi
 cd "$PKG_DIR" || exit 2
 
 # Payload files among the changed paths of one package (read from stdin)
-payload_only() { grep -vE "^$1/(DEBIAN/|usr/share/doc/$1/|usr/share/lintian/overrides/)" || true; }
+payload_only() { grep -vE "^$1/(DEBIAN/|debian/|usr/share/doc/$1/|usr/share/lintian/overrides/)" || true; }
 
-version_at() { git show "$1:$2/DEBIAN/control" 2>/dev/null | sed -n 's/^Version:[[:space:]]*//p' | head -n1; }
+# Version from the first line of a changelog ("pkg (1.2-1) dist; ...") or
+# from the Version field of a control file, read from stdin
+changelog_version() { sed -n '1s/^[^ ]* (\([^)]*\)).*/\1/p'; }
+control_version() { sed -n 's/^Version:[[:space:]]*//p' | head -n1; }
+
+# Version of package $2 in commit $1: debian/changelog when the commit has
+# one, DEBIAN/control otherwise
+version_at() {
+    local v
+    v="$(git show "$1:$2/debian/changelog" 2>/dev/null | changelog_version)"
+    [ -n "$v" ] || v="$(git show "$1:$2/DEBIAN/control" 2>/dev/null | control_version)"
+    printf '%s\n' "$v"
+}
 
 packages=0 bad=0 old_bad=0
 problems=()
 detail=()
 
-for ctl in */DEBIAN/control; do
-    pkg="${ctl%%/*}"
+for pkg in */; do
+    pkg="${pkg%/}"
+    [ -f "$pkg/debian/changelog" ] || [ -f "$pkg/DEBIAN/control" ] || continue
     packages=$((packages + 1))
     issues=()
 
     # Version steps, oldest first: commits where the Version field changed
     prev_ver="" prev_c="" open_issue="" steps=()
-    for c in $(git log --reverse --format=%H -- "$ctl"); do
+    for c in $(git log --reverse --format=%H -- "$pkg/DEBIAN/control" "$pkg/debian/changelog"); do
         ver="$(version_at "$c" "$pkg")"
         [ -n "$ver" ] || continue
         if [ -z "$prev_ver" ]; then prev_ver="$ver" prev_c="$c"; continue; fi
@@ -136,7 +154,11 @@ for ctl in */DEBIAN/control; do
         fi
         prev_ver="$ver" prev_c="$c"
     done
-    current="$(sed -n 's/^Version:[[:space:]]*//p' "$ctl" | head -n1)"
+    if [ -f "$pkg/debian/changelog" ]; then
+        current="$(changelog_version < "$pkg/debian/changelog")"
+    else
+        current="$(control_version < "$pkg/DEBIAN/control")"
+    fi
 
     # A broken step without an upstream bump after it
     if [ -n "$open_issue" ]; then

@@ -1,10 +1,16 @@
 #!/bin/bash
 # Copyright (C) 2021-2026 Bob Rosbag <mail@bobrosbag.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build .deb packages from the selected directories (each must contain a
-# DEBIAN/ folder) into ../dist/, then check every built package with
-# lintian. Meant to run from the Dolphin service menu, but works from a
-# shell too.
+# Build .deb packages from the selected directories into ../dist/, then
+# check every built package with lintian. Meant to run from the Dolphin
+# service menu, but works from a shell too.
+#
+# A directory is built in one of two ways:
+#   - debian/control present: a source package, built with
+#     dpkg-buildpackage (source and binary, unsigned); the .dsc, source
+#     tarball, .deb, .buildinfo and .changes all go to ../dist/ and lintian
+#     checks the .changes (source and binary);
+#   - otherwise DEBIAN/ present: a binary package tree, built with dpkg-deb.
 #
 # Usage: build-deb-package [--no-lintian] DIR...
 #   --no-lintian  build only, skip the lintian check (for the service menu
@@ -151,12 +157,82 @@ unfold_control() {
     ' "$1"
 }
 
+# Run lintian on a built .deb or .changes and count the result
+check_lintian() {
+    local file="$1" lintian_rc=0
+    if [ "$run_lintian" -eq 0 ]; then
+        return 0 # lintian check disabled with --no-lintian
+    elif [ "$have_lintian" -eq 0 ]; then
+        echo "lintian not installed, skipping check (sudo apt install lintian)"
+        return 0
+    elif [ -z "$file" ] || [ ! -f "$file" ]; then
+        echo "Could not determine the built file, skipping lintian"
+        return 0
+    fi
+    echo
+    echo "--- lintian $(basename "$file") ---"
+    # lintian exits non-zero when it reports errors; that must not stop the
+    # loop under set -e. initial-upload-closes-no-bugs is about Debian ITP
+    # bugs and fires on the first changelog entry of every -1 version; it
+    # does not apply to packages outside the Debian archive
+    lintian --info --display-info --color=auto \
+        --suppress-tags initial-upload-closes-no-bugs \
+        "$file" || lintian_rc=$?
+    if [ "$lintian_rc" -eq 0 ]; then
+        echo "lintian: no errors"
+    else
+        echo "lintian: reported issues (exit code $lintian_rc)"
+        lintian_issue_count=$((lintian_issue_count + 1))
+    fi
+}
+
+# Build the source package in $1 with dpkg-buildpackage and move every file
+# of the upload (the .changes and the files it lists) into $2.
+# dpkg-buildpackage writes its output next to the package directory and
+# has no option for another output directory, so the files are moved
+# afterwards. --post-clean runs debian/rules clean after the build, so the
+# tree is left as it was.
+build_source_package() {
+    local dir_path="$1" dist_dir="$2"
+    local source version arch changes build_rc=0 build_output f
+    local parent_dir
+    parent_dir="$(dirname "$dir_path")"
+
+    if ! command -v dpkg-buildpackage >/dev/null; then
+        echo "dpkg-buildpackage not installed (sudo apt install dpkg-dev debhelper)"
+        echo "Build FAILED"
+        return 1
+    fi
+    source=$(cd "$dir_path" && dpkg-parsechangelog -S Source)
+    version=$(cd "$dir_path" && dpkg-parsechangelog -S Version)
+    arch=$(dpkg-architecture -qDEB_HOST_ARCH)
+    changes="$parent_dir/${source}_${version#*:}_${arch}.changes"
+
+    build_output=$(cd "$dir_path" && LC_ALL=C dpkg-buildpackage -us -uc --post-clean 2>&1) || build_rc=$?
+    if [ "$build_rc" -ne 0 ] || [ ! -f "$changes" ]; then
+        echo "$build_output"
+        echo "Build FAILED"
+        return 1
+    fi
+    echo "$build_output" | grep -E '^dpkg-(source|deb|genchanges|buildpackage): ' || true
+
+    # The Files: section of the .changes lists every file of the upload,
+    # the .buildinfo included: "md5 size section priority name"
+    while IFS= read -r f; do
+        mv -f "$parent_dir/$f" "$dist_dir/"
+    done < <(sed -n '/^Files:/,/^[^ ]/{/^ /s/.* //p}' "$changes")
+    mv -f "$changes" "$dist_dir/"
+    built_file="$dist_dir/$(basename "$changes")"
+    echo "Upload in $dist_dir: $(sed -n '/^Files:/,/^[^ ]/{/^ /s/.* //p}' "$built_file" | tr '\n' ' ')"
+}
+
 for dir in "$@"; do
     dir_path="$(realpath "$dir")"
 
-    # Only directories that contain a DEBIAN/ folder are package roots
-    if [ ! -d "$dir_path/DEBIAN" ]; then
-        echo "Skipping $dir_path (no DEBIAN/ folder)"
+    # A package root has debian/control (source package) or DEBIAN/
+    # (binary package tree)
+    if [ ! -f "$dir_path/debian/control" ] && [ ! -d "$dir_path/DEBIAN" ]; then
+        echo "Skipping $dir_path (no debian/control or DEBIAN/ folder)"
         echo
         continue
     fi
@@ -166,6 +242,18 @@ for dir in "$@"; do
     mkdir -p "$dist_dir"
 
     echo "=== Building $(basename "$dir_path") ==="
+
+    if [ -f "$dir_path/debian/control" ]; then
+        built_file=""
+        if build_source_package "$dir_path" "$dist_dir"; then
+            built_count=$((built_count + 1))
+            check_lintian "$built_file"
+        else
+            failed_count=$((failed_count + 1))
+        fi
+        echo
+        continue
+    fi
 
     # Unfold the control file for this build only (see unfold_control);
     # cat > keeps the file's own permissions and inode
@@ -223,31 +311,7 @@ for dir in "$@"; do
     # dpkg-deb prints: building package 'name' in '/path/to/file.deb'.
     deb_file=$(sed -n "s/.* in '\(.*\.deb\)'\.$/\1/p" <<< "$build_output")
 
-    if [ "$run_lintian" -eq 0 ]; then
-        : # lintian check disabled with --no-lintian
-    elif [ "$have_lintian" -eq 0 ]; then
-        echo "lintian not installed, skipping check (sudo apt install lintian)"
-    elif [ -z "$deb_file" ] || [ ! -f "$deb_file" ]; then
-        echo "Could not determine the built .deb, skipping lintian"
-    else
-        echo
-        echo "--- lintian $(basename "$deb_file") ---"
-        # lintian exits non-zero when it reports errors; that must not
-        # stop the loop under set -e
-        # initial-upload-closes-no-bugs is about Debian ITP bugs and fires
-        # on the generated one-entry changelog of every -1 version; it does
-        # not apply to packages outside the Debian archive
-        lintian_rc=0
-        lintian --info --display-info --color=auto \
-            --suppress-tags initial-upload-closes-no-bugs \
-            "$deb_file" || lintian_rc=$?
-        if [ "$lintian_rc" -eq 0 ]; then
-            echo "lintian: no errors"
-        else
-            echo "lintian: reported issues (exit code $lintian_rc)"
-            lintian_issue_count=$((lintian_issue_count + 1))
-        fi
-    fi
+    check_lintian "$deb_file"
     echo
 done
 
@@ -269,7 +333,7 @@ elif [ "$failed_count" -gt 0 ]; then
     notify-send -u critical -i dialog-error "Debian Build" "$failed_count build(s) failed"
 else
     notify-send -u critical -i dialog-warning "Debian Build" \
-        "No valid package directories (containing a DEBIAN/ folder) found."
+        "No valid package directories (with debian/control or DEBIAN/) found."
 fi
 
 [ "$failed_count" -eq 0 ]
