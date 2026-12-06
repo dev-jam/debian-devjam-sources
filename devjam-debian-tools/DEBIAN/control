@@ -1,0 +1,20 @@
+Package: devjam-debian-tools
+Version: 1.0-1
+Section: devel
+Priority: optional
+Architecture: all
+Depends: curl, jq, ca-certificates, python3:any, mawk | gawk
+Recommends: sudo, gh, git, debian-keyring, devscripts, lintian, equivs, live-build, perl, dkms, debsecan
+Breaks: devjam-tools (<< 3.0-1~)
+Replaces: devjam-tools (<< 3.0-1~)
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Description: Scripts for Debian package builds, apt repositories and live images
+ Debian-specific command line tools by devjam, split off from devjam-tools:
+  - package builds: build-deb-package, check-versions, bpo-build,
+    bpo-build-host, bpo-resume, sbuild-local, appimage2deb
+  - local apt repositories: update-local-debs, update-artcraft-repo
+  - Debian Live images: lb-build, lb-rebuild, dl-build, dl-rebuild
+  - system: adduser2defaultgroups, dkms-rebuild, testing-debsecan,
+    virtualbox-install-extpack
+  - devjam-run-once, which runs a command once per user (for autostart
+    entries)
