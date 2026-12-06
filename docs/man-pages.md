@@ -2,8 +2,8 @@
 
 Debian Policy (section 12.1) says that each program, utility and function
 should have an associated manual page. None of the commands in these
-packages has one yet, so lintian reports `no-manual-page` for 91 commands
-(92 with `s-benchmark-copy`).
+packages has one yet, so lintian reports `no-manual-page` for 90 commands
+(91 with `s-benchmark-copy`).
 The warning is overridden in each package (`usr/share/lintian/overrides/`)
 until man pages are written; this file records which commands actually need
 one.
@@ -51,14 +51,13 @@ print a usage text, so `help2man` is cheap here.
 
 | Package | Command | Help | Purpose |
 |---|---|---|---|
-| devjam-tools | `build-deb-package` | yes | Build package trees with dpkg-deb and lintian |
-| devjam-tools | `check-versions` | yes | Check Version fields against the version rule and the apt repository |
-| devjam-tools | `bpo-build`, `bpo-build-host`, `bpo-resume` | yes | Backport builds from apt source |
-| devjam-tools | `sbuild-local` | yes | Isolated package build |
-| devjam-tools | `appimage2deb` | yes | Repackage an AppImage as a .deb |
-| devjam-tools | `update-local-debs` | yes | Update upstream GitHub .debs in a local apt repository |
-| devjam-tools | `update-artcraft-repo` | yes | Update the ArtCraft debs in a local apt repository |
-| devjam-science-tools | `update-titta-demo` | yes | Refresh the payload of devjam-science-titta-demo from git |
+| devjam-debian-tools | `build-deb-package` | yes | Build package trees with dpkg-deb and lintian |
+| devjam-debian-tools | `check-versions` | yes | Check Version fields against the version rule and the apt repository |
+| devjam-debian-tools | `bpo-build`, `bpo-build-host`, `bpo-resume` | yes | Backport builds from apt source |
+| devjam-debian-tools | `sbuild-local` | yes | Isolated package build |
+| devjam-debian-tools | `appimage2deb` | yes | Repackage an AppImage as a .deb |
+| devjam-debian-tools | `update-local-debs` | yes | Update upstream GitHub .debs in a local apt repository |
+| devjam-debian-tools | `update-artcraft-repo` | yes | Update the ArtCraft debs in a local apt repository |
 | devjam-tools | `nspawn` | yes | systemd-nspawn wrapper for live-build and rescue |
 | devjam-tools | `audio-monitor` | yes | Monitor ALSA cards |
 | devjam-s-benchmark | `s-benchmark-copy` | yes | Copy the S benchmark suite to the disk under test |
@@ -72,8 +71,8 @@ be installed as is.
 
 | Package | Command | Help | Upstream |
 |---|---|---|---|
-| devjam-tools | `alsa-capabilities` | yes | Ronald van Engelen |
-| devjam-tools | `smt-manager` | yes | Steven Barrett |
+| devjam-alsa-capabilities | `alsa-capabilities` | yes | Ronald van Engelen; upstream has `alsa-capabilities.1.md` (pandoc) |
+| devjam-smt-manager | `smt-manager` | yes | Steven Barrett; POD in the script (`--manual`), pod2man could install it |
 
 ## No man page needed
 
