@@ -1,0 +1,6 @@
+COPYING README TODO USAGE-INSTALLATION usr/share/devjam/s-benchmark
+config_params.sh create_config.sh def_config.sh process_config.sh usr/share/devjam/s-benchmark
+bandwidth-latency comm_startup_lat fairness file-copy interleaved_io usr/share/devjam/s-benchmark
+kern_dev_tasks-vs-rw run_multiple_benchmarks throughput-sync usr/share/devjam/s-benchmark
+utilities video_playing_vs_commands video_streaming usr/share/devjam/s-benchmark
+debian/s-benchmark-copy usr/bin

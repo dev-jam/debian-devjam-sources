@@ -1,0 +1,17 @@
+#!/usr/bin/make -f
+
+T = debian/devjam-s-benchmark/usr/share/devjam/s-benchmark
+
+%:
+	dh $@
+
+# The suite has no build system: it runs from a writable copy, which
+# s-benchmark-copy makes from /usr/share/devjam/s-benchmark.
+override_dh_auto_build override_dh_auto_install override_dh_auto_test:
+
+# Upstream marks documents, sourced shell fragments, C sources and patches
+# executable; debian/non-executable lists them (as in the earlier copy,
+# only real scripts keep the executable bit).
+override_dh_fixperms:
+	dh_fixperms
+	cd $(T) && xargs -a $(CURDIR)/debian/non-executable chmod a-x

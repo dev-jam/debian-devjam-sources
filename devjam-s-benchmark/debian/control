@@ -1,12 +1,18 @@
-Package: devjam-s-benchmark
-Version: 2021.01.08+devjam1-1
+Source: devjam-s-benchmark
 Section: utils
-Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/Algodev-github/S
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-s-benchmark
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-s-benchmark]
+
+Package: devjam-s-benchmark
 Architecture: all
-Depends: python3:any
+Depends: ${misc:Depends}, python3:any
 Breaks: devjam-tools (<< 1.98-1~)
 Replaces: devjam-tools (<< 1.98-1~)
-Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: S benchmark suite for storage I/O responsiveness
  The S benchmark suite by Paolo Valente measures application start-up
  latency, throughput, fairness and video playback while the disk is under

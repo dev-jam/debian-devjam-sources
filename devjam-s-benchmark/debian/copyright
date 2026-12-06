@@ -7,7 +7,7 @@ Files: *
 Copyright: Paolo Valente and others
 License: GPL-2.0-only
 
-Files: usr/bin/s-benchmark-copy
+Files: debian/*
 Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
 License: GPL-3.0-or-later
 
