@@ -2,9 +2,7 @@
 
 Monorepo with the package trees for the custom Debian packages.
 
-Each top-level directory is one binary package: the payload files (laid out as they are installed on the target system) plus the packaging. The older form is a `DEBIAN/` directory with the control metadata, built with `dpkg-deb`; the packages are being converted from that form to source packages.
-
-Native source packages hold the same payload, with a `debian/` directory (`control`, `changelog`, `copyright`, `rules`, `install`, `source/format` = `3.0 (native)`) in place of `DEBIAN/`. Their versions have no Debian revision: `X.Y.Z`, where Z goes up for a change only in `debian/` and Y (or X) for a change of the installed files. They are built with `dpkg-buildpackage`, which also produces a source package (`.dsc` and `.tar.xz`) for `apt source`. Some packages go one step further: their files live in an upstream project, and their directory here holds only `debian/` (source format `3.0 (quilt)`, built from the upstream tarball that `debian/watch` finds): `devjam-conky-system-monitor` ([`dev-jam/conky-system-monitor`](https://github.com/dev-jam/conky-system-monitor)), `devjam-rt-launcher` ([`dev-jam/rt-launcher`](https://github.com/dev-jam/rt-launcher)), `devjam-pipewire-scripts` ([`dev-jam/pipewire-alsa-switch`](https://github.com/dev-jam/pipewire-alsa-switch)), `devjam-tools` ([`dev-jam/devjam-tools`](https://github.com/dev-jam/devjam-tools)), `devjam-thunar-actions` ([`dev-jam/thunar-actions`](https://github.com/dev-jam/thunar-actions)), `devjam-kde-servicemenus` ([`dev-jam/kde-servicemenus`](https://github.com/dev-jam/kde-servicemenus)), `devjam-s-benchmark` ([`Algodev-github/S`](https://github.com/Algodev-github/S)), `devjam-alsa-capabilities` ([`sonida/alsa-capabilities`](https://gitlab.com/sonida/alsa-capabilities)), `devjam-smt-manager` ([`damentz/smt-manager`](https://github.com/damentz/smt-manager)) and `devjam-science-titta-demo` (the staging branch of [`dev-jam/Titta`](https://github.com/dev-jam/Titta)). `build-deb-package` from `devjam-debian-tools` handles all of these kinds of directory; it keeps upstream tarballs in `orig/`.
+Each top-level directory is one source package. A native package (most of them) holds the payload files, laid out as they are installed on the target system, plus a `debian/` directory (`control`, `changelog`, `copyright`, `rules`, `install`, `source/format` = `3.0 (native)`, and maintainer scripts or `<package>.maintscript` where needed). Until December 2026 the packages were `dpkg-deb` trees with a `DEBIAN/` directory; their earlier versions are in the git history. Native versions have no Debian revision: `X.Y.Z`, where Z goes up for a change only in `debian/` and Y (or X) for a change of the installed files. They are built with `dpkg-buildpackage`, which also produces a source package (`.dsc` and `.tar.xz`) for `apt source`. Some packages go one step further: their files live in an upstream project, and their directory here holds only `debian/` (source format `3.0 (quilt)`, built from the upstream tarball that `debian/watch` finds): `devjam-conky-system-monitor` ([`dev-jam/conky-system-monitor`](https://github.com/dev-jam/conky-system-monitor)), `devjam-rt-launcher` ([`dev-jam/rt-launcher`](https://github.com/dev-jam/rt-launcher)), `devjam-pipewire-scripts` ([`dev-jam/pipewire-alsa-switch`](https://github.com/dev-jam/pipewire-alsa-switch)), `devjam-tools` ([`dev-jam/devjam-tools`](https://github.com/dev-jam/devjam-tools)), `devjam-thunar-actions` ([`dev-jam/thunar-actions`](https://github.com/dev-jam/thunar-actions)), `devjam-kde-servicemenus` ([`dev-jam/kde-servicemenus`](https://github.com/dev-jam/kde-servicemenus)), `devjam-s-benchmark` ([`Algodev-github/S`](https://github.com/Algodev-github/S)), `devjam-alsa-capabilities` ([`sonida/alsa-capabilities`](https://gitlab.com/sonida/alsa-capabilities)), `devjam-smt-manager` ([`damentz/smt-manager`](https://github.com/damentz/smt-manager)) and `devjam-science-titta-demo` (the staging branch of [`dev-jam/Titta`](https://github.com/dev-jam/Titta)). `build-deb-package` from `devjam-debian-tools` handles all of these kinds of directory; it keeps upstream tarballs in `orig/`.
 
 Built packages are published in the apt repository [`dev-jam/debian`](https://github.com/dev-jam/debian) (served at <https://dev-jam.github.io/debian/>). Installation instructions are in that repository's README.
 
@@ -113,32 +111,25 @@ The packages in the *Science / lab setups* section are published in the `science
    * Packages with compiled binaries use the native architecture, e.g. `Architecture: amd64`.
 
 2. **Licensing (DEP-5)**
-   * Every package ships a [DEP-5](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/) copyright file, installed at `/usr/share/doc/<package>/copyright` as required by Debian Policy 12.5.
+   * Every package has a [DEP-5](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/) copyright file, `debian/copyright`, installed at `/usr/share/doc/<package>/copyright` as required by Debian Policy 12.5.
    * It lists upstream sources, per-file copyrights and licenses.
    * Common licenses (GPL, LGPL, Apache-2.0, ...) are referenced via `/usr/share/common-licenses/` instead of quoting the full text.
 
 3. **Build settings**
-   * `--root-owner-group` sets file ownership to `root:root` inside the archive.
+   * `Rules-Requires-Root: no`: files are owned by `root:root` in the built package without building as root.
+   * Maintainer script code for what debhelper handles (the package's own systemd units, tmpfiles, conffile moves and removals) is generated by debhelper, not copied into the scripts.
 
 ---
 
 ## Building
 
-Build with:
-
-```bash
-dpkg-deb --root-owner-group --build $PACKAGE_NAME .
-```
-
-The resulting `.deb` is written to the current directory.
-
-A package with a `debian/` directory is built from inside that directory (needs `dpkg-dev` and `debhelper`):
+A native package is built from inside its directory (needs `dpkg-dev` and `debhelper`):
 
 ```bash
 cd $PACKAGE_NAME && dpkg-buildpackage -us -uc --post-clean
 ```
 
-The `.dsc`, `.tar.xz`, `.deb`, `.buildinfo` and `.changes` are written to the parent directory.
+The `.dsc`, `.tar.xz`, `.deb`, `.buildinfo` and `.changes` are written to the parent directory. `build-deb-package DIR...` (devjam-debian-tools) builds one or more packages, native or not, into `dist/` and runs lintian.
 
 ### Checking a built package
 
