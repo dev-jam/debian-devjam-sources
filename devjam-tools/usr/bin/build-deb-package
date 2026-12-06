@@ -10,6 +10,10 @@
 #     dpkg-buildpackage (source and binary, unsigned); the .dsc, source
 #     tarball, .deb, .buildinfo and .changes all go to ../dist/ and lintian
 #     checks the .changes (source and binary);
+#     A non-native package (3.0 (quilt)) holds only debian/; its upstream
+#     tarball comes from ../orig/ (or $DEVJAM_ORIG_DIR), or is fetched there
+#     with uscan through debian/watch, and the package is built from it in
+#     a temporary directory;
 #   - otherwise DEBIAN/ present: a binary package tree, built with dpkg-deb.
 #
 # Usage: build-deb-package [--no-lintian] DIR...
@@ -91,7 +95,16 @@ restore_control() {
     fi
     changelog_generated=""
 }
-trap restore_control EXIT
+# Temporary build directories of non-native packages, removed on exit
+tmp_dirs=()
+cleanup() {
+    restore_control
+    local d
+    for d in "${tmp_dirs[@]}"; do
+        [ -n "$d" ] && rm -rf -- "$d"
+    done
+}
+trap cleanup EXIT
 
 # Print md5sums lines for every regular file outside DEBIAN/, paths
 # relative to the package root, skipping files listed in DEBIAN/conffiles
@@ -186,17 +199,47 @@ check_lintian() {
     fi
 }
 
+# Print the upstream tarball of a non-native package (debian/ only in the
+# tree): <source>_<upstream version>.orig.tar.* in $ORIG_DIR, fetched with
+# uscan (debian/watch) when it is not there yet. The tarball is kept, so
+# every later revision of the same upstream version is built from the
+# same bytes, as the .dsc files in the apt repository expect.
+find_orig_tarball() {
+    local dir_path="$1" source="$2" upstream="$3" orig
+    orig=$(compgen -G "$ORIG_DIR/${source}_${upstream}.orig.tar.*" | head -n 1 || true)
+    if [ -z "$orig" ]; then
+        if ! command -v uscan >/dev/null; then
+            echo "No $ORIG_DIR/${source}_${upstream}.orig.tar.* and uscan is not installed (sudo apt install devscripts)" >&2
+            return 1
+        fi
+        mkdir -p "$ORIG_DIR"
+        echo "Downloading ${source} ${upstream} with uscan into $ORIG_DIR" >&2
+        (cd "$dir_path" && uscan --download-current-version --rename --destdir "$ORIG_DIR" >&2) || return 1
+        orig=$(compgen -G "$ORIG_DIR/${source}_${upstream}.orig.tar.*" | head -n 1 || true)
+        [ -n "$orig" ] || { echo "uscan did not produce ${source}_${upstream}.orig.tar.*" >&2; return 1; }
+    fi
+    # The path of the .orig name itself, not of what a uscan symlink points
+    # to: dpkg-source needs the .orig name
+    realpath -s "$orig"
+}
+
 # Build the source package in $1 with dpkg-buildpackage and move every file
 # of the upload (the .changes and the files it lists) into $2.
-# dpkg-buildpackage writes its output next to the package directory and
-# has no option for another output directory, so the files are moved
-# afterwards. --post-clean runs debian/rules clean after the build, so the
-# tree is left as it was.
+#   - native (3.0 (native)): built in place; dpkg-buildpackage writes next
+#     to the package directory and has no option for another output
+#     directory, so the files are moved afterwards. --post-clean runs
+#     debian/rules clean after the build, so the tree is left as it was.
+#   - non-native (3.0 (quilt)): the tree holds only debian/. The upstream
+#     tarball (see find_orig_tarball) is unpacked in a temporary directory,
+#     debian/ is copied on top and the package is built there. -sa puts the
+#     tarball in every upload, because the apt repository keeps one
+#     version per package and needs it next to each .dsc.
 build_source_package() {
     local dir_path="$1" dist_dir="$2"
-    local source version arch changes build_rc=0 build_output f
-    local parent_dir
-    parent_dir="$(dirname "$dir_path")"
+    local source version upstream arch format changes build_rc=0 build_output f
+    local build_parent build_dir orig unpacked
+    build_parent="$(dirname "$dir_path")"
+    build_dir="$dir_path"
 
     if ! command -v dpkg-buildpackage >/dev/null; then
         echo "dpkg-buildpackage not installed (sudo apt install dpkg-dev debhelper)"
@@ -205,10 +248,34 @@ build_source_package() {
     fi
     source=$(cd "$dir_path" && dpkg-parsechangelog -S Source)
     version=$(cd "$dir_path" && dpkg-parsechangelog -S Version)
+    upstream="${version#*:}"; upstream="${upstream%-*}"
     arch=$(dpkg-architecture -qDEB_HOST_ARCH)
-    changes="$parent_dir/${source}_${version#*:}_${arch}.changes"
+    format=$(cat "$dir_path/debian/source/format" 2>/dev/null || echo "1.0")
 
-    build_output=$(cd "$dir_path" && LC_ALL=C dpkg-buildpackage -us -uc --post-clean 2>&1) || build_rc=$?
+    local -a build_opts=(-us -uc)
+    if [ "$format" = "3.0 (quilt)" ]; then
+        if ! orig=$(find_orig_tarball "$dir_path" "$source" "$upstream"); then
+            echo "Build FAILED"
+            return 1
+        fi
+        build_parent=$(mktemp -d)
+        tmp_dirs+=("$build_parent")
+        ln -s "$orig" "$build_parent/$(basename "$orig")"
+        # The tarball has one top-level directory, whatever its name
+        tar -xf "$orig" -C "$build_parent"
+        unpacked=$(find "$build_parent" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+        build_dir="$build_parent/${source}-${upstream}"
+        mv "$unpacked" "$build_dir"
+        rm -rf "$build_dir/debian"
+        cp -a "$dir_path/debian" "$build_dir/"
+        build_opts+=(-sa)
+        echo "Building from $(basename "$orig") with debian/ from the tree"
+    else
+        build_opts+=(--post-clean)
+    fi
+    changes="$build_parent/${source}_${version#*:}_${arch}.changes"
+
+    build_output=$(cd "$build_dir" && LC_ALL=C dpkg-buildpackage "${build_opts[@]}" 2>&1) || build_rc=$?
     if [ "$build_rc" -ne 0 ] || [ ! -f "$changes" ]; then
         echo "$build_output"
         echo "Build FAILED"
@@ -217,9 +284,15 @@ build_source_package() {
     echo "$build_output" | grep -E '^dpkg-(source|deb|genchanges|buildpackage): ' || true
 
     # The Files: section of the .changes lists every file of the upload,
-    # the .buildinfo included: "md5 size section priority name"
+    # the .buildinfo and the upstream tarball included:
+    # "md5 size section priority name". The tarball is copied, not moved,
+    # so it stays in $ORIG_DIR for the next build.
     while IFS= read -r f; do
-        mv -f "$parent_dir/$f" "$dist_dir/"
+        if [ -L "$build_parent/$f" ]; then
+            cp -f "$(readlink -f "$build_parent/$f")" "$dist_dir/$f"
+        else
+            mv -f "$build_parent/$f" "$dist_dir/"
+        fi
     done < <(sed -n '/^Files:/,/^[^ ]/{/^ /s/.* //p}' "$changes")
     mv -f "$changes" "$dist_dir/"
     built_file="$dist_dir/$(basename "$changes")"
@@ -240,6 +313,8 @@ for dir in "$@"; do
     parent_dir="$(dirname "$dir_path")"
     dist_dir="$parent_dir/dist"
     mkdir -p "$dist_dir"
+    # Upstream tarballs of non-native packages (see find_orig_tarball)
+    ORIG_DIR="${DEVJAM_ORIG_DIR:-$parent_dir/orig}"
 
     echo "=== Building $(basename "$dir_path") ==="
 

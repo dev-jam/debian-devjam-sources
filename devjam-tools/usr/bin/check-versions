@@ -13,6 +13,10 @@
 #   Packaging = DEBIAN/, usr/share/doc/<pkg>/ (copyright) and
 #   usr/share/lintian/overrides/ (what debian/ holds in a source package),
 #   and debian/ itself in a converted package.
+# A non-native package (debian/source/format 3.0 (quilt)) has its payload
+# in an upstream tarball, not in this tree, so a step to such a version has
+# no payload files here; the files that left the tree when the package was
+# converted are not counted.
 # The version is read from debian/changelog when the package has one, and
 # from DEBIAN/control otherwise, so the history of a package continues
 # across its conversion.
@@ -95,6 +99,9 @@ payload_only() { grep -vE "^$1/(DEBIAN/|debian/|usr/share/doc/$1/|usr/share/lint
 changelog_version() { sed -n '1s/^[^ ]* (\([^)]*\)).*/\1/p'; }
 control_version() { sed -n 's/^Version:[[:space:]]*//p' | head -n1; }
 
+# True when package $2 is non-native (3.0 (quilt)) in commit $1
+quilt_at() { [ "$(git show "$1:$2/debian/source/format" 2>/dev/null)" = "3.0 (quilt)" ]; }
+
 # Version of package $2 in commit $1: debian/changelog when the commit has
 # one, DEBIAN/control otherwise
 version_at() {
@@ -123,6 +130,7 @@ for pkg in */; do
         [ "$ver" = "$prev_ver" ] && continue
 
         changed="$(git diff --name-only "$prev_c" "$c" -- "$pkg" | payload_only "$pkg")"
+        quilt_at "$c" "$pkg" && changed=""
         nfiles=$(printf '%s' "$changed" | grep -c . || true)
         up_old="${prev_ver%-*}" up_new="${ver%-*}"
         kind="revision"; [ "$up_new" != "$up_old" ] && kind="upstream"
