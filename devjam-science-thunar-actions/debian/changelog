@@ -1,0 +1,8 @@
+devjam-science-thunar-actions (1.0.0) unstable; urgency=medium
+
+  * New package: the Thunar custom actions "Run Matlab in the
+    background", "Run Matlab Experiment" and "EDF2ASC Eyelink", unchanged
+    from devjam-thunar-actions 3.9-1, which no longer ships them as of
+    3.10-1 (Breaks and Replaces devjam-thunar-actions << 3.10-1~).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 20:41:20 +0100

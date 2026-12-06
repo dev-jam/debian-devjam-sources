@@ -21,7 +21,7 @@ Breaks: devjam-tools (<< 3.0-1~)
 Replaces: devjam-tools (<< 3.0-1~)
 Description: Thunar custom actions collection
  Collection of Thunar custom actions for audio and video conversion,
- images, archives, duplicate checks, file comparison and MATLAB. A
+ images, archives, duplicate checks and file comparison. A
  wrapper diverts /usr/bin/thunar and merges the system and user actions
  into ~/.config/Thunar/uca.xml before Thunar starts. A menu entry
  starts Thunar as root (pkexec).

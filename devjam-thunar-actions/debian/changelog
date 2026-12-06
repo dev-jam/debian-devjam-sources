@@ -1,3 +1,15 @@
+devjam-thunar-actions (3.10-1) unstable; urgency=medium
+
+  * New upstream release 3.10: the actions "Run Matlab in the background",
+    "Run Matlab Experiment" and "EDF2ASC Eyelink", which call commands
+    that only exist on the lab's systems, moved to the new package
+    devjam-science-thunar-actions (Breaks and Replaces
+    devjam-thunar-actions << 3.10-1~). It installs them in the same
+    uca.d directory, so the wrapper still merges them.
+  * Description: no longer mentions MATLAB.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 20:40:56 +0100
+
 devjam-thunar-actions (3.9-1) unstable; urgency=medium
 
   * Package the new upstream project thunar-actions

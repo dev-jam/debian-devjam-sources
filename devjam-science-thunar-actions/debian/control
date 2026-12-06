@@ -1,0 +1,22 @@
+Source: devjam-science-thunar-actions
+Section: xfce
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-thunar-actions
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-thunar-actions]
+
+Package: devjam-science-thunar-actions
+Architecture: all
+Depends: ${misc:Depends}, devjam-thunar-actions
+Recommends: devjam-science-tools-matlab, eyelink-edf2asc, xfce4-terminal,
+ zenity
+Breaks: devjam-thunar-actions (<< 3.10-1~)
+Replaces: devjam-thunar-actions (<< 3.10-1~)
+Description: Thunar custom actions for science by devjam
+ Thunar custom actions for the lab: run a MATLAB script in the background
+ or as an experiment (matlab-run-cli-bg and matlab-run-cli-exp from
+ devjam-science-tools-matlab), and convert EyeLink EDF files to ASC
+ (edf2asc from SR Research's eyelink-edf2asc). The wrapper of
+ devjam-thunar-actions merges them into ~/.config/Thunar/uca.xml.
