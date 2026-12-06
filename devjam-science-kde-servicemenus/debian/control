@@ -10,7 +10,10 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-
 Package: devjam-science-kde-servicemenus
 Architecture: all
 Depends: ${misc:Depends}, devjam-science-tools
-Recommends: dolphin, krusader
+Recommends: dolphin, krusader, eyelink-edf2asc
+Breaks: devjam-kde-servicemenus (<< 1.39-1~)
+Replaces: devjam-kde-servicemenus (<< 1.39-1~)
 Description: KDE Service Menu items for science by devjam
- Dolphin and Krusader service menu that packs a folder as an OpenSesame
- experiment (.osexp).
+ Dolphin and Krusader service menus for the lab: pack a folder as an
+ OpenSesame experiment (.osexp), and convert EyeLink EDF files to ASC
+ (edf2asc from SR Research's eyelink-edf2asc).

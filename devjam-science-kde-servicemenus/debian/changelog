@@ -1,3 +1,12 @@
+devjam-science-kde-servicemenus (1.2.0) unstable; urgency=medium
+
+  * Take over edf2asc.desktop (EyeLink EDF to ASC) from
+    devjam-kde-servicemenus, unchanged; Breaks and Replaces
+    devjam-kde-servicemenus (<< 1.39-1~). Recommends eyelink-edf2asc,
+    which provides edf2asc.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 20:41:08 +0100
+
 devjam-science-kde-servicemenus (1.1.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
