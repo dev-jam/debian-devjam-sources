@@ -1,0 +1,37 @@
+devjam-tools (3.0-1) unstable; urgency=medium
+
+  * Package the new upstream project devjam-tools
+    (https://github.com/dev-jam/devjam-tools), release 3.0, as a
+    non-native source package (3.0 (quilt)). It holds the general
+    commands of this package; their files are unchanged, apart from the
+    install hints of smart-menu and nspawn, which no longer name apt.
+    Earlier versions up to 2.17-1 are in the git history of
+    dev-jam/debian-packages.
+  * The other commands moved to other packages, which Break and Replace
+    devjam-tools (<< 3.0-1~):
+    - devjam-debian-tools (new): build-deb-package, check-versions,
+      bpo-build, bpo-build-host, bpo-resume, sbuild-local, appimage2deb,
+      update-local-debs, update-artcraft-repo, lb-build, lb-rebuild,
+      dl-build, dl-rebuild, adduser2defaultgroups, dkms-rebuild,
+      testing-debsecan, virtualbox-install-extpack, devjam-run-once;
+    - devjam-alsa-capabilities (new, from its upstream): alsa-capabilities;
+    - devjam-smt-manager (new, from its upstream): smt-manager;
+    - devjam-system-config: composite-enable, composite-disable;
+    - devjam-plasma-defaults: plasma-restart (with its menu entry),
+      apply-plasma-theme;
+    - devjam-science-tools: ptb-update;
+    - devjam-thunar-actions: the Thunar (super user) menu entry.
+  * Depend on the three new packages for the upgrade from 2.x: with
+    Recommends, "apt-get upgrade" (which installs no new packages) would
+    upgrade devjam-tools without them and drop 20 commands; with Depends
+    it keeps devjam-tools back until "apt upgrade" or "apt-get
+    full-upgrade" installs them. To drop once no system has 2.x.
+  * Drop the Depends that only the moved commands needed
+    (curl, jq, ca-certificates, pkexec, python3) and the Recommends that
+    no command uses any more (devscripts and the other build tools now
+    come with devjam-debian-tools; imagemagick, jdupes, rsync, perl and
+    linux-cpupower are not used by any command of this package).
+  * The Suggests on devjam-s-benchmark is gone: the S benchmark left this
+    package in 1.98-1.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 18:00:00 +0100

@@ -1,9 +1,0 @@
-#!/bin/sh
-# Copyright (C) 2021-2026 Bob Rosbag <mail@bobrosbag.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
-
-set -e
-
-lb clean --binary
-lb config
-lb build

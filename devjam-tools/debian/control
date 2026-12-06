@@ -1,0 +1,36 @@
+Source: devjam-tools
+Section: utils
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/devjam-tools
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-tools
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-tools]
+
+Package: devjam-tools
+Architecture: all
+# devjam-debian-tools, devjam-alsa-capabilities and devjam-smt-manager hold
+# commands that were in devjam-tools up to 2.17-1. As Depends, an upgrade
+# installs them, and "apt-get upgrade" (which installs no new packages, not
+# even new Recommends) keeps devjam-tools back instead of dropping those
+# commands. Drop them once no system has 2.x.
+Depends: ${misc:Depends}, mawk | gawk, devjam-debian-tools,
+ devjam-alsa-capabilities, devjam-smt-manager
+Recommends: sudo, sox, flac, wl-clipboard, cfourcc, fclones, ffmpeg,
+ mediainfo, mkvtoolnix, genisoimage, csvtool, libevtx-utils,
+ systemd-container
+Description: Scripts for audio and video, files and system upkeep
+ Command line tools by devjam, grouped by task:
+  - audio and video: aud-convert-codec, aud-convert-channels,
+    vid-convert-codec, vid-convert-container, check-flac, change-fourcc,
+    audio-monitor, convert-folder-to-video-iso, extract-microvideo,
+    mediainfo-gui-multi
+  - files: duplicate checks with fclones, compare-diffoscope,
+    tar-all-files, copy-quoted-paths, csv2tsv, evtx2xml
+  - system: smart-menu, check-io-schedulers, systemd-find-junk, nspawn,
+    fstrim-all, fstrim-home, suspend-disable, suspend-enable, testx
+ .
+ Many of these are also used by devjam-kde-servicemenus and
+ devjam-thunar-actions. The Debian packaging tools that were part of this
+ package up to version 2.17-1 are now in devjam-debian-tools.
