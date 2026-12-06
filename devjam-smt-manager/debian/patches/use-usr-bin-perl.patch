@@ -1,0 +1,15 @@
+Description: Run the script with /usr/bin/perl
+ Debian Policy 10.4: Perl scripts start with #!/usr/bin/perl, so that
+ they use the perl that Depends refers to and not the first perl in PATH.
+Author: Bob Rosbag <debian@bobrosbag.nl>
+Forwarded: not-needed
+Last-Update: 2026-12-06
+
+--- a/smt-manager.pl
++++ b/smt-manager.pl
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env perl
++#!/usr/bin/perl
+ 
+ # smt-manager.pl - a script for managing logical cores
+ # Copyright (C) 2015  Steven Barrett

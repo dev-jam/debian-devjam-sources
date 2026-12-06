@@ -1,0 +1,3 @@
+# Man pages are not written yet; docs/man-pages.md lists which commands need one.
+# (smt-manager --manual shows its POD documentation.)
+devjam-smt-manager: no-manual-page *

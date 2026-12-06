@@ -1,0 +1,22 @@
+Source: devjam-smt-manager
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/damentz/smt-manager
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-smt-manager
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-smt-manager]
+
+Package: devjam-smt-manager
+Architecture: all
+Depends: ${misc:Depends}, ${perl:Depends}, perl
+Breaks: devjam-tools (<< 3.0-1~)
+Replaces: devjam-tools (<< 3.0-1~)
+Description: Show the CPU topology and switch logical cores on or off
+ smt-manager shows for each CPU whether it is a physical (primary) or a
+ logical (SMT, Hyper-Threading) core and whether it is online. With
+ --offline it takes all logical cores offline through sysfs, with
+ --online it brings them back; both need root.
+ .
+ The script is by Steven Barrett (https://github.com/damentz/smt-manager).

@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# Upstream has no build system: one script, installed without its .pl
+# suffix, as before in devjam-tools.
+override_dh_auto_build override_dh_auto_test:
+
+override_dh_auto_install:
+	install -D -m 0755 smt-manager.pl debian/devjam-smt-manager/usr/sbin/smt-manager

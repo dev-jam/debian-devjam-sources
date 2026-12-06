@@ -1,0 +1,9 @@
+Version: 5
+
+# Upstream has no release tags; the package follows master.
+Source: https://github.com/damentz/smt-manager.git
+Matching-Pattern: HEAD
+Mode: git
+Pgp-Mode: none
+Git-Pretty: %cd+git%h
+Git-Date: %Y.%m.%d
