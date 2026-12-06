@@ -1,0 +1,8 @@
+devjam-wallpapers (1.0-4) unstable; urgency=medium
+
+  * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
+    (debian/), built with dpkg-buildpackage and debhelper. The payload is
+    unchanged. Earlier versions up to 1.0-3 are in the git history of
+    dev-jam/debian-packages.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 11:30:00 +0100

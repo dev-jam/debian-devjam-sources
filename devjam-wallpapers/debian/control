@@ -1,0 +1,16 @@
+Source: devjam-wallpapers
+Section: graphics
+Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-wallpapers
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-wallpapers]
+
+Package: devjam-wallpapers
+Architecture: all
+Depends: ${misc:Depends}
+Description: CLS desktop wallpapers
+ Dark desktop wallpaper with a red sphere above a red grid, in 1920x1080
+ and 3840x2160, installed in /usr/share/wallpapers/cls.

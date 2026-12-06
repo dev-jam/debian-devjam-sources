@@ -1,0 +1,16 @@
+Source: devjam-gpu-x11-gtk4-vulkan
+Section: x11
+Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-gtk4-vulkan
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-gtk4-vulkan]
+
+Package: devjam-gpu-x11-gtk4-vulkan
+Architecture: all
+Depends: ${misc:Depends}
+Description: Use Vulkan as GTK4 renderer
+ Sets GSK_RENDERER=vulkan in /etc/profile.d, so GTK4 applications render
+ with Vulkan instead of OpenGL.

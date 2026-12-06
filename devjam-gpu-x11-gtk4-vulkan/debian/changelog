@@ -1,0 +1,8 @@
+devjam-gpu-x11-gtk4-vulkan (1.0-7) unstable; urgency=medium
+
+  * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
+    (debian/), built with dpkg-buildpackage and debhelper. The payload is
+    unchanged. Earlier versions up to 1.0-6 are in the git history of
+    dev-jam/debian-packages.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 11:30:00 +0100

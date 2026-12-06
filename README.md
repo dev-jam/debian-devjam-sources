@@ -4,6 +4,8 @@ Monorepo with the package trees for the custom Debian packages.
 
 Each top-level directory is one binary package: the payload files (laid out as they are installed on the target system) plus a `DEBIAN/` directory with the control metadata. Packages are built with `dpkg-deb`, not with `debuild`/`dpkg-buildpackage`.
 
+As a trial, `devjam-wallpapers`, `devjam-mpv-config` and `devjam-gpu-x11-gtk4-vulkan` are native source packages instead: the same payload, with a `debian/` directory (`control`, `changelog`, `copyright`, `rules`, `install`, `source/format`) in place of `DEBIAN/`. They are built with `dpkg-buildpackage`, which also produces a source package (`.dsc` and `.tar.xz`) for `apt source`. `build-deb-package` from `devjam-tools` handles both kinds of directory.
+
 Built packages are published in the apt repository [`dev-jam/debian`](https://github.com/dev-jam/debian) (served at <https://dev-jam.github.io/debian/>). Installation instructions are in that repository's README.
 
 ---
@@ -125,6 +127,14 @@ dpkg-deb --root-owner-group --build $PACKAGE_NAME .
 ```
 
 The resulting `.deb` is written to the current directory.
+
+A package with a `debian/` directory is built from inside that directory (needs `dpkg-dev` and `debhelper`):
+
+```bash
+cd $PACKAGE_NAME && dpkg-buildpackage -us -uc --post-clean
+```
+
+The `.dsc`, `.tar.xz`, `.deb`, `.buildinfo` and `.changes` are written to the parent directory.
 
 ### Checking a built package
 

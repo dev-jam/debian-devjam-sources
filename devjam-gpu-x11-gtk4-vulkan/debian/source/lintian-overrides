@@ -1,0 +1,4 @@
+# The -N revision is kept on purpose in this native package, so that
+# packaging-only changes stay visible in the version (see the version
+# rule in the dev-jam/debian-packages conventions).
+malformed-debian-changelog-version *
