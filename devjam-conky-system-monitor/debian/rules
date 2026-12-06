@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+# Keep the installed path of the earlier versions
+override_dh_auto_install:
+	dh_auto_install -- PREFIX=/usr DATADIR=/usr/share/devjam/conky

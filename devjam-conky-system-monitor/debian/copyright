@@ -1,8 +1,13 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: devjam-conky-system-monitor
-Source: https://github.com/dev-jam/debian-packages/tree/main/devjam-conky-system-monitor
+Upstream-Name: conky-system-monitor
+Upstream-Contact: Bob Rosbag <mail@bobrosbag.nl>
+Source: https://github.com/dev-jam/conky-system-monitor
 
 Files: *
+Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
+License: GPL-3.0-or-later
+
+Files: debian/*
 Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
 License: GPL-3.0-or-later
 

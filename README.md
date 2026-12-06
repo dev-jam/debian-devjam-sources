@@ -4,7 +4,7 @@ Monorepo with the package trees for the custom Debian packages.
 
 Each top-level directory is one binary package: the payload files (laid out as they are installed on the target system) plus a `DEBIAN/` directory with the control metadata. Packages are built with `dpkg-deb`, not with `debuild`/`dpkg-buildpackage`.
 
-As a trial, `devjam-wallpapers`, `devjam-mpv-config` and `devjam-gpu-x11-gtk4-vulkan` are native source packages instead: the same payload, with a `debian/` directory (`control`, `changelog`, `copyright`, `rules`, `install`, `source/format`) in place of `DEBIAN/`. They are built with `dpkg-buildpackage`, which also produces a source package (`.dsc` and `.tar.xz`) for `apt source`. `build-deb-package` from `devjam-tools` handles both kinds of directory.
+As a trial, `devjam-wallpapers`, `devjam-mpv-config` and `devjam-gpu-x11-gtk4-vulkan` are native source packages instead: the same payload, with a `debian/` directory (`control`, `changelog`, `copyright`, `rules`, `install`, `source/format`) in place of `DEBIAN/`. They are built with `dpkg-buildpackage`, which also produces a source package (`.dsc` and `.tar.xz`) for `apt source`. `devjam-conky-system-monitor` goes one step further: its files live in their own upstream project, [`dev-jam/conky-system-monitor`](https://github.com/dev-jam/conky-system-monitor), and its directory here holds only `debian/` (source format `3.0 (quilt)`, built from the release tarball that `debian/watch` finds). `build-deb-package` from `devjam-tools` handles all of these kinds of directory; it keeps upstream tarballs in `orig/`.
 
 Built packages are published in the apt repository [`dev-jam/debian`](https://github.com/dev-jam/debian) (served at <https://dev-jam.github.io/debian/>). Installation instructions are in that repository's README.
 
@@ -46,7 +46,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `devjam-sensors-asus-z790-plus-wifi` | Sensor configuration for the ASUS Z790-PLUS WIFI board |
 | `devjam-live-boot-hooks` | Hooks for live-boot systems |
 | `devjam-live-config` | Debian Live session settings: no wallet/keyring in the live session, groups of the live user |
-| `devjam-conky-system-monitor` | Conky system monitor setup |
+| `devjam-conky-system-monitor` | Conky system monitor setup, packaged from [conky-system-monitor](https://github.com/dev-jam/conky-system-monitor) |
 
 ### Boot loader
 

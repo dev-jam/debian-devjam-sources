@@ -1,0 +1,21 @@
+Source: devjam-conky-system-monitor
+Section: utils
+Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/conky-system-monitor
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-conky-system-monitor
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-conky-system-monitor]
+
+Package: devjam-conky-system-monitor
+Architecture: all
+Depends: ${misc:Depends}, x11-xserver-utils
+Recommends: conky-std | conky-all, devjam-cpu-powercap, jq
+Suggests: libkscreen-bin
+Description: Conky system monitor theme
+ Conky configuration with Lua helper functions that scales with the
+ display, plus a display watcher that restarts Conky when the
+ resolution, refresh rate or scaling factor changes (KScreen or xrandr).
+ The files are installed in /usr/share/devjam/conky.
