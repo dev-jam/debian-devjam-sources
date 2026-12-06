@@ -1,2 +1,5 @@
 # Man pages are not written yet; docs/man-pages.md lists which commands need one.
 devjam-thunar-actions: no-manual-page *
+
+# The command comes from another package or a separate installation, not from this package.
+devjam-thunar-actions: desktop-command-not-in-package *

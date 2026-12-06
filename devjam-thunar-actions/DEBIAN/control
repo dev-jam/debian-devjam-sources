@@ -1,12 +1,15 @@
 Package: devjam-thunar-actions
-Version: 3.7-1
+Version: 3.8-1
 Section: xfce
 Priority: optional
 Architecture: all
-Recommends: thunar, thunar-archive-plugin, thunar-gtkhash, catfish, imagemagick, zenity, mediainfo-gui, baobab, inotify-tools, pacpl, meld, genisoimage, mkvtoolnix, cfourcc, mediainfo, ffmpeg, devjam-tools, fclones, zstd
+Recommends: thunar, thunar-archive-plugin, thunar-gtkhash, catfish, imagemagick, zenity, mediainfo-gui, baobab, inotify-tools, pacpl, meld, genisoimage, mkvtoolnix, cfourcc, mediainfo, ffmpeg, devjam-tools, fclones, zstd, pkexec
+Breaks: devjam-tools (<< 3.0-1~)
+Replaces: devjam-tools (<< 3.0-1~)
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: Thunar custom actions collection
  Collection of Thunar custom actions for audio and video conversion,
  images, archives, duplicate checks, file comparison and MATLAB. A
  wrapper diverts /usr/bin/thunar and merges the system and user actions
- into ~/.config/Thunar/uca.xml before Thunar starts.
+ into ~/.config/Thunar/uca.xml before Thunar starts. A menu entry
+ starts Thunar as root (pkexec).
