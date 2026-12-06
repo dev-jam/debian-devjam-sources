@@ -1,0 +1,25 @@
+Source: devjam-kde-servicemenus
+Section: kde
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/kde-servicemenus
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-kde-servicemenus
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-kde-servicemenus]
+
+Package: devjam-kde-servicemenus
+Architecture: all
+Depends: ${misc:Depends}
+Recommends: meld, imagemagick, k4dirstat, kfind, kdialog, kompare,
+ mediainfo, konsole, dolphin, krusader, thunar, pacpl, devjam-tools,
+ devjam-debian-tools, fclones, inotify-tools, zstd, genisoimage, kio-admin,
+ mkvtoolnix, ffmpeg
+Description: Dolphin and Krusader service menus by devjam
+ Service menus for Dolphin and Krusader to convert audio and video,
+ compare files and folders (Meld, Kompare, diffoscope, fclones), check
+ FLAC files, show media information, identify images, pack archives, PDFs
+ and DVD ISO images, monitor a folder for activity, open a folder as root
+ or in Konsole, copy paths, and build .deb packages. Most actions call
+ scripts from devjam-tools, the package builds build-deb-package from
+ devjam-debian-tools.

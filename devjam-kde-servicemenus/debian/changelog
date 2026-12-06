@@ -1,0 +1,18 @@
+devjam-kde-servicemenus (1.38-1) unstable; urgency=medium
+
+  * Package the new upstream project kde-servicemenus
+    (https://github.com/dev-jam/kde-servicemenus), release 1.38, as a
+    non-native source package (3.0 (quilt)). Earlier versions up to
+    1.37-4 are in the git history of dev-jam/debian-packages.
+  * The installed files are the same as in 1.37-4, apart from two menus
+    that upstream 1.38 rewrote because they came from third parties
+    without a recorded licence:
+    - identify-image.desktop shows the same ImageMagick information and
+      also works for file names with spaces and for several images;
+    - meld-menu.desktop (Meld submenu: mark an item, compare with it)
+      keeps the mark in $XDG_RUNTIME_DIR instead of a fixed file in
+      /tmp and has Dutch instead of German, Spanish and French names.
+  * debian/copyright: send-to-desktop.desktop is by intika
+    (GPL-3.0-only).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 19:30:00 +0100
