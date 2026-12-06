@@ -1,0 +1,3 @@
+# Keys for Debian Live images that still use sources.list without Signed-By;
+# this package is dropped once live-build handles deb822 .sources files.
+devjam-archive-keyring-legacy: package-installs-apt-keyring [etc/apt/trusted.gpg.d/*]

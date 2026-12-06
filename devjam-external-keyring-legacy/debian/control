@@ -1,0 +1,18 @@
+Source: devjam-external-keyring-legacy
+Section: misc
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-external-keyring-legacy
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-external-keyring-legacy]
+
+Package: devjam-external-keyring-legacy
+Architecture: all
+Depends: ${misc:Depends}
+Description: OpenPGP keys for external apt repositories (legacy)
+ Signing keys of third-party apt repositories, installed in
+ /etc/apt/trusted.gpg.d for Debian Live images that still use
+ sources.list without Signed-By. Use devjam-external-keyring on other
+ systems; this package will be dropped once Debian Live handles
+ deb822 .sources files.

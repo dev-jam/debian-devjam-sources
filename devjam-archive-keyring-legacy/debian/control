@@ -1,9 +1,15 @@
-Package: devjam-archive-keyring-legacy
-Version: 1.43-1
+Source: devjam-archive-keyring-legacy
 Section: misc
-Priority: optional
-Architecture: all
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-archive-keyring-legacy
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-archive-keyring-legacy]
+
+Package: devjam-archive-keyring-legacy
+Architecture: all
+Depends: ${misc:Depends}
 Description: Signing keys for the dev-jam apt repositories (legacy)
  OpenPGP keys that sign the dev-jam apt repository and the dev-jam
  external repository, installed in /etc/apt/trusted.gpg.d for Debian
