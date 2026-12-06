@@ -1,9 +1,8 @@
 Source: devjam-mpv-config
 Section: video
-Priority: optional
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
-Standards-Version: 4.7.2
+Standards-Version: 4.7.4
 Rules-Requires-Root: no
 Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-mpv-config
 Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-mpv-config]

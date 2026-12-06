@@ -1,4 +1,3 @@
-# The -N revision is kept on purpose in this native package, so that
-# packaging-only changes stay visible in the version (see the version
-# rule in the dev-jam/debian-packages conventions).
-malformed-debian-changelog-version *
+# The changelog entries before the switch to X.Y.Z have a Debian revision
+# (X.Y-N); they stay as they were published.
+odd-historical-debian-changelog-version *
