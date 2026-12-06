@@ -1,12 +1,18 @@
-Package: devjam-science-titta-demo
-Version: 1.4-1
+Source: devjam-science-titta-demo
 Section: science
-Priority: optional
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/Titta
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-titta-demo
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-titta-demo]
+
+Package: devjam-science-titta-demo
 Architecture: all
-Depends: python3, python3-numpy, python3-pandas, python3-pil, python3-matplotlib, python3-h5py, python3-tables, python3-opencv, python3-i2mc
+Depends: ${misc:Depends}, python3, python3-numpy, python3-pandas, python3-pil, python3-matplotlib, python3-h5py, python3-tables, python3-opencv, python3-i2mc
 Recommends: xdg-user-dirs, curl, libnotify-bin
 Suggests: python3-titta
-Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Description: Titta demo experiments and analyses for eye-tracking studies
  The demo_experiments and demo_analyses folders of Titta (Tobii
  eye-tracker toolbox), from the staging branch of github.com/dev-jam/Titta.

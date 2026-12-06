@@ -1,0 +1,11 @@
+devjam-science-titta-demo (2.2.2+git20261115.0777ba7-1) unstable; urgency=medium
+
+  * Package demo_experiments and demo_analyses from the Titta repository
+    (https://github.com/dev-jam/Titta, branch staging, commit 0777ba7 of
+    2026-11-15) as a non-native source package (3.0 (quilt)) instead of a
+    copy in this tree. The installed demos are the same files.
+  * titta-demo-setup and the desktop entry are part of the packaging
+    (debian/). VERSION is written at build time from this version and now
+    holds the short commit hash.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 06 Dec 2026 17:15:00 +0100

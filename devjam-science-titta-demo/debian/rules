@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+
+T = debian/devjam-science-titta-demo/usr/share/titta-demo
+include /usr/share/dpkg/pkg-info.mk
+
+# Upstream version: <titta version>+git<yyyymmdd>.<short commit>
+COMMIT := $(lastword $(subst ., ,$(DEB_VERSION_UPSTREAM)))
+GITDATE := $(shell echo '$(DEB_VERSION_UPSTREAM)' | sed -n 's/.*+git\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)\..*/\1-\2-\3/p')
+
+%:
+	dh $@
+
+# Only the demos are installed; setup.py builds the titta library, which
+# python3-titta provides.
+override_dh_auto_configure override_dh_auto_build override_dh_auto_install override_dh_auto_test override_dh_auto_clean:
+
+execute_after_dh_install:
+	printf 'source:     %s\nbranch:     %s\ncommit:     %s\ndate:       %s\n' \
+		https://github.com/dev-jam/Titta staging $(COMMIT) $(GITDATE) > $(T)/VERSION

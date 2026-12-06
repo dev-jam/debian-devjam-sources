@@ -1,24 +1,25 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: devjam-science-titta-demo
-Source: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-titta-demo
+Upstream-Name: Titta
+Upstream-Contact: Marcus Nyström <marcus.nystrom@humlab.lu.se>
+Source: https://github.com/dev-jam/Titta (branch staging), a fork of
+ https://github.com/marcus-nystrom/Titta
 
 Files: *
-Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
-License: GPL-3.0-or-later
-
-Files: usr/share/titta-demo/*
 Copyright: 2017-2025 Marcus Nyström
            2024-2026 Bob Rosbag <mail@bobrosbag.nl>
            Titta contributors
 License: MIT
-Comment: demo_experiments and demo_analyses of the staging branch of
- https://github.com/dev-jam/Titta, a fork of
- https://github.com/marcus-nystrom/Titta. The exact commit is in
- usr/share/titta-demo/VERSION.
+Comment: Only demo_experiments and demo_analyses are installed, in
+ /usr/share/titta-demo. The commit is in the version of this package and
+ in /usr/share/titta-demo/VERSION.
  .
  Upstream does not state the origin or licence of the images
  demo_experiments/LSL_streamer/wally_face.jpg and wally_search.png; they
  are shipped as they are in the Titta repository.
+
+Files: debian/*
+Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
+License: GPL-3.0-or-later
 
 License: GPL-3.0-or-later
  This program is free software; you can redistribute it and/or modify

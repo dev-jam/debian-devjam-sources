@@ -1,0 +1,4 @@
+demo_experiments usr/share/titta-demo
+demo_analyses usr/share/titta-demo
+debian/titta-demo-setup usr/bin
+debian/devjam-science-titta-demo.desktop usr/share/applications

@@ -1,0 +1,3 @@
+# The menu entry belongs to this package's own setup script
+# (titta-demo-setup), not to Titta, so it lives in debian/.
+maintainer-desktop-entry [debian/devjam-science-titta-demo.desktop]

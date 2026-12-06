@@ -1,0 +1,10 @@
+Version: 5
+
+# Follows the staging branch of Bob's fork. The 2.2.2 in Git-Pretty is
+# the version in titta/version.py; change it when that changes.
+Source: https://github.com/dev-jam/Titta.git
+Matching-Pattern: heads/staging
+Mode: git
+Pgp-Mode: none
+Git-Pretty: 2.2.2+git%cd.%h
+Git-Date: %Y%m%d
