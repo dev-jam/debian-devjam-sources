@@ -1,3 +1,21 @@
+devjam-grub-tools (1.31.0) unstable; urgency=medium
+
+  * The ISO menus 59_boot-personal-isos, 60_boot-local-isos,
+    61_boot-global-isos and /etc/default/grub.d/bootisos.cfg move to the
+    new package devjam-grub-boot-isos (upstream dev-jam/grub-boot-isos);
+    Depends on it, so that an upgrade keeps them.
+  * 50_rescuezilla, 51_clonezilla: an empty /boot/iso is detected with
+    [ -f "$iso" ], as in the ISO menus.
+  * 51_clonezilla: kernel parameters of Clonezilla live 3.3.5-3 (its own
+    boot/grub/grub.cfg, without the version-specific hostname=):
+    loglevel=3, no ip=, and for VGA 800x600 & To RAM also
+    ocs_1_cpu_udev, scsi_mod.use_blk_mq=0, nvme.poll_queues=1 and
+    pci=pcie_bus_perf. Clonezilla 3.3.5-3 has no boot/grub/loopback.cfg,
+    so its menu keeps its own linux and initrd lines. A stray tab
+    removed.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 07 Dec 2026 08:41:02 +0100
+
 devjam-grub-tools (1.30.3) unstable; urgency=medium
 
   * debian/install: drop "usr", a directory that is not in git (only an

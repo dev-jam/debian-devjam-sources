@@ -9,9 +9,10 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-grub-too
 
 Package: devjam-grub-tools
 Architecture: all
-Depends: ${misc:Depends}
+Depends: ${misc:Depends},
+ devjam-grub-boot-isos
 Description: Grub boot items by devjam
- Extra GRUB menu entries: Rescuezilla, Clonezilla, Super GRUB2 Disk,
- a hardware info screen, booting ISO images from a boot-isos directory
- on the local filesystem, on any filesystem or on one filesystem chosen
- by UUID in /etc/default/grub.d/bootisos.cfg, and shutdown/reboot.
+ Extra GRUB menu entries: Rescuezilla and Clonezilla (ISO images in
+ /boot/iso), Super GRUB2 Disk, a hardware info screen, and
+ shutdown/reboot. The menus that boot any ISO image from a boot-isos
+ directory are in devjam-grub-boot-isos.

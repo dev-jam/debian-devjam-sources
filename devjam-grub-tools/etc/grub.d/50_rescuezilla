@@ -12,7 +12,7 @@ submenu "Rescuezilla" {
 	for iso in /boot/iso/rescuezilla-*.iso; do
 
 		# Prevent message when directory is empty
-		if [ "${iso}" != "/boot/iso/rescuezilla-*.iso" ]; then
+		if [ -f "$iso" ]; then
 
 			regexp --set=iso_file '^/boot/iso/(.*$)' "$iso"
 			menuentry "Boot: $iso_file" $iso{
