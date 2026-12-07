@@ -1,0 +1,9 @@
+devjam-grub-boot-isos (1.0-1) unstable; urgency=medium
+
+  * Initial release, from the new upstream dev-jam/grub-boot-isos 1.0.
+    The ISO menus (59_boot-personal-isos, 60_boot-local-isos,
+    61_boot-global-isos and /etc/default/grub.d/bootisos.cfg) move here
+    from devjam-grub-tools (Breaks/Replaces devjam-grub-tools
+    << 1.31.0~).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 07 Dec 2026 08:40:46 +0100

@@ -1,0 +1,22 @@
+Source: devjam-grub-boot-isos
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13),
+ grub-common <!nocheck>
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/grub-boot-isos
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-grub-boot-isos
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-grub-boot-isos]
+
+Package: devjam-grub-boot-isos
+Architecture: all
+Depends: ${misc:Depends}
+Breaks: devjam-grub-tools (<< 1.31.0~)
+Replaces: devjam-grub-tools (<< 1.31.0~)
+Description: GRUB menus to boot ISO images from disk
+ GRUB scripts that add menus to boot ISO images through GRUB's loopback
+ device, from a boot-isos directory on the filesystem GRUB starts from,
+ on any filesystem, or on one filesystem chosen by UUID in
+ /etc/default/grub.d/bootisos.cfg. An image boots this way when it has
+ a /boot/grub/loopback.cfg.
