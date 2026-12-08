@@ -1,2 +1,2 @@
 # Man pages are not written yet; docs/man-pages.md lists which commands need one.
-apt-cleaner: no-manual-page *
+devjam-apt-cleaner: no-manual-page *

@@ -82,9 +82,9 @@ is the honest long-term answer for these.
 
 - **Wrappers that replace another program's command**, whose own man page
   applies: `brave-browser-stable`, `brave-origin-stable`
-  (brave-flags-wrapper), `thunar` (devjam-thunar-actions).
+  (devjam-brave-flags-wrapper), `thunar` (devjam-thunar-actions).
 - **Backends of desktop entries and service menus**:
-  `system-clean-apt` (apt-cleaner), `opensesame-psychopy-launch`,
+  `system-clean-apt` (devjam-apt-cleaner), `opensesame-psychopy-launch`,
   `sigmund-analyst-psychopy-launch`, `opensesame-psychopy-dev-launch`,
   `sigmund-analyst-psychopy-dev-launch`, `opensesame-rt-launch`, `plasma-restart`, `apply-plasma-theme`,
   `devjam-run-once` (XDG autostart entries), `titta-demo-setup`

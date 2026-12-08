@@ -1,15 +1,17 @@
-Source: fclones-gui-launcher
+Source: devjam-fclones-gui-launcher
 Section: utils
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
-Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/fclones-gui-launcher
-Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [fclones-gui-launcher]
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-fclones-gui-launcher
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-fclones-gui-launcher]
 
-Package: fclones-gui-launcher
+Package: devjam-fclones-gui-launcher
 Architecture: all
 Depends: ${misc:Depends}
+Conflicts: fclones-gui-launcher
+Replaces: fclones-gui-launcher
 Description: Desktop launcher for fclones-gui
  Desktop entry and icon for fclones-gui, the graphical front end of the
  fclones duplicate file finder.

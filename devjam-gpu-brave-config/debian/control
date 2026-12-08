@@ -9,9 +9,9 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-brav
 
 Package: devjam-gpu-brave-config
 Architecture: all
-Depends: ${misc:Depends}, brave-flags-wrapper
+Depends: ${misc:Depends}, devjam-brave-flags-wrapper
 Suggests: brave-origin | brave-browser
 Description: GPU acceleration flags for Brave
  Default command line flags for brave-browser, read through
- brave-flags-wrapper, that enable VA-API video decoding and encoding,
+ devjam-brave-flags-wrapper, that enable VA-API video decoding and encoding,
  GPU compositing and rasterization, and the Vulkan/ANGLE backend.

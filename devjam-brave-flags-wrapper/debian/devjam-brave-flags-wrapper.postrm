@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = disappear ] || [ "$1" = abort-install ]; then
+    for f in /usr/bin/brave-browser-stable /usr/bin/brave-origin-stable; do
+        # our own file is already gone at this point; only our own
+        # diversions (on abort-install the preinst may have stopped while
+        # brave-flags-wrapper still diverted the file)
+        if [ "$(dpkg-divert --listpackage "$f")" = devjam-brave-flags-wrapper ]; then
+            dpkg-divert --package devjam-brave-flags-wrapper --remove --rename "$f"
+        fi
+    done
+fi
+
+#DEBHELPER#

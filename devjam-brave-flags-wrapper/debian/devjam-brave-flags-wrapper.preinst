@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    for f in /usr/bin/brave-browser-stable /usr/bin/brave-origin-stable; do
+        # brave-flags-wrapper (the old name of this package) diverts the same
+        # files. dpkg removes a Conflicts package only after this script and
+        # the unpack (src/main/unpack.c), so its diversions would still be
+        # in place and its postrm would then fail on ours: stop instead.
+        if [ "$(dpkg-divert --listpackage "$f")" = brave-flags-wrapper ]; then
+            echo "devjam-brave-flags-wrapper: $f is still diverted by" >&2
+            echo "brave-flags-wrapper, which this package replaces; remove it" >&2
+            echo "first (apt remove brave-flags-wrapper), then install again." >&2
+            exit 1
+        fi
+        dpkg-divert --package devjam-brave-flags-wrapper --add --rename \
+            --divert "$f.original" "$f"
+    done
+fi
+
+#DEBHELPER#

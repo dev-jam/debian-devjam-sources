@@ -1,3 +1,18 @@
+devjam-brave-flags-wrapper (2.3.0) unstable; urgency=medium
+
+  * Rename from brave-flags-wrapper to devjam-brave-flags-wrapper, like the
+    other packages of dev-jam/debian-packages. Conflicts and Replaces
+    brave-flags-wrapper; no transitional package.
+  * The diversions of /usr/bin/brave-browser-stable and
+    brave-origin-stable now belong to devjam-brave-flags-wrapper. The
+    preinst stops with a message while brave-flags-wrapper still
+    diverts them (dpkg removes a Conflicts package only after the new
+    one is unpacked), and the postrm removes only its own diversions.
+  * brave-flags.conf moves to /usr/share/doc/devjam-brave-flags-wrapper/;
+    the wrappers' header comment names the new package.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Tue, 08 Dec 2026 08:10:50 +0100
+
 brave-flags-wrapper (2.2.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package

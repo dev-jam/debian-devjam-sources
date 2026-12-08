@@ -1,15 +1,17 @@
-Source: brave-flags-wrapper
+Source: devjam-brave-flags-wrapper
 Section: web
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
-Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/brave-flags-wrapper
-Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [brave-flags-wrapper]
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-brave-flags-wrapper
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-brave-flags-wrapper]
 
-Package: brave-flags-wrapper
+Package: devjam-brave-flags-wrapper
 Architecture: all
 Depends: ${misc:Depends}
+Conflicts: brave-flags-wrapper
+Replaces: brave-flags-wrapper
 Description: Wrapper that applies persistent command-line flags to Brave and Brave Origin
  Diverts the launchers /usr/bin/brave-browser-stable and
  /usr/bin/brave-origin-stable and wraps them so flags from

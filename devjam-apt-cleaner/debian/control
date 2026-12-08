@@ -1,15 +1,17 @@
-Source: apt-cleaner
+Source: devjam-apt-cleaner
 Section: admin
 Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
-Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/apt-cleaner
-Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [apt-cleaner]
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-apt-cleaner
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-apt-cleaner]
 
-Package: apt-cleaner
+Package: devjam-apt-cleaner
 Architecture: all
 Depends: ${misc:Depends}, apt, sudo
+Conflicts: apt-cleaner
+Replaces: apt-cleaner
 Description: APT package cleanup tool for KDE Plasma
  Opens a terminal window to run apt-get autoremove --purge and apt-get
  clean, displays a completion status message, and waits for user

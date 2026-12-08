@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: apt-cleaner
-Source: https://github.com/dev-jam/debian-packages/tree/main/apt-cleaner
+Upstream-Name: devjam-brave-flags-wrapper
+Source: https://github.com/dev-jam/debian-packages/tree/main/devjam-brave-flags-wrapper
 
 Files: *
 Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>

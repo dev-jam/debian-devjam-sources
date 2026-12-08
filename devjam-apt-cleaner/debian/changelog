@@ -1,3 +1,12 @@
+devjam-apt-cleaner (1.1.3) unstable; urgency=medium
+
+  * Rename from apt-cleaner to devjam-apt-cleaner, like the other packages
+    of dev-jam/debian-packages. Conflicts and Replaces apt-cleaner, so apt
+    removes the old package; no transitional package.
+  * The installed files are unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Tue, 08 Dec 2026 08:10:50 +0100
+
 apt-cleaner (1.1.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
