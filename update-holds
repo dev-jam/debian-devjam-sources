@@ -1,0 +1,11 @@
+# Updates held back on purpose, read by devjam-check-updates (devjam-debian-tools).
+# One per line: <source> <version|*> <reason>
+#   *        hold every newer version
+#   version  hold only that version; a later release shows up as new again
+# Remove a line when the reason is gone; the check reports holds whose
+# package is up to date.
+
+# debian-opensesame-psychopy
+opensesame-extension-sigmund * 1.5 and later need pyqt-code-editor >= 1.3 and sigmund-mcp-relay (Python >= 3.13); trixie has 3.13 but psychopy wants < 3.13 (PROGRESS item 16)
+pyqt-code-editor * 1.3 and later need sigmund-mcp-relay (Python >= 3.13); see opensesame-extension-sigmund (PROGRESS item 16)
+python-expyriment * follows the expyriment commit that OpenSesame's installers ship (0.10.0+opensesame2), not the upstream releases

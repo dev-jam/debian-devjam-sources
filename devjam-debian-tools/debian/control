@@ -18,6 +18,8 @@ Description: Scripts for Debian package builds, apt repositories and live images
  Debian-specific command line tools by devjam, split off from devjam-tools:
   - package builds: build-deb-package, check-versions, bpo-build,
     bpo-build-host, bpo-resume, sbuild-local, appimage2deb
+  - devjam-check-updates: newer upstream versions (uscan, watch files)
+    and newer Debian versions of the published source packages
   - local apt repositories: update-local-debs, update-artcraft-repo
   - Debian Live images: lb-build, lb-rebuild, dl-build, dl-rebuild
   - system: adduser2defaultgroups, dkms-rebuild, testing-debsecan,

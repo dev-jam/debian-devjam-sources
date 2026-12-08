@@ -1,3 +1,15 @@
+devjam-debian-tools (1.5.0) unstable; urgency=medium
+
+  * New command devjam-check-updates: which source packages of
+    dev-jam/debian have a newer version. uscan --dehs on every watch file
+    of debian-packages and debian-opensesame-psychopy (in a temporary
+    copy, several at a time), and the other source packages in pool/ that
+    Debian has (backports, +devjam rebuilds) against the Sources of sid,
+    or of trixie for a trixie update; holds file update-holds for updates
+    held back on purpose. Python 3, standard library only.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Tue, 08 Dec 2026 08:33:59 +0100
+
 devjam-debian-tools (1.4.0) unstable; urgency=medium
 
   * sbuild-local: with --output-dir, an orig tarball that is a symlink

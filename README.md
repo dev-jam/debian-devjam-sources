@@ -26,7 +26,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | Package | Purpose |
 | --- | --- |
 | `devjam-tools` | Scripts for audio and video, files and system upkeep, packaged from [devjam-tools](https://github.com/dev-jam/devjam-tools) |
-| `devjam-debian-tools` | Debian package builds (`build-deb-package`, `check-versions`, `bpo-build`, `sbuild-local`), local apt repositories, live-build helpers |
+| `devjam-debian-tools` | Debian package builds (`build-deb-package`, `check-versions`, `bpo-build`, `sbuild-local`), update check (`devjam-check-updates`), local apt repositories, live-build helpers |
 | `devjam-alsa-capabilities` | Show the audio formats each ALSA output supports, packaged from [alsa-capabilities](https://gitlab.com/sonida/alsa-capabilities) |
 | `devjam-smt-manager` | Show the CPU topology and switch logical cores on or off, packaged from [smt-manager](https://github.com/damentz/smt-manager) |
 | `devjam-s-benchmark` | S benchmark suite for storage I/O responsiveness, copied to the disk under test with `s-benchmark-copy` |
@@ -130,6 +130,8 @@ cd $PACKAGE_NAME && dpkg-buildpackage -us -uc --post-clean
 ```
 
 The `.dsc`, `.tar.xz`, `.deb`, `.buildinfo` and `.changes` are written to the parent directory. `build-deb-package DIR...` (devjam-debian-tools) builds one or more packages, native or not, into `dist/` and runs lintian.
+
+New upstream and Debian versions: `devjam-check-updates` (devjam-debian-tools) lists them, and [`docs/updating.md`](docs/updating.md) describes how to update each kind of package and publish it.
 
 ### Checking a built package
 

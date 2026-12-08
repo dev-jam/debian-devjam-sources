@@ -1,0 +1,383 @@
+#!/usr/bin/python3
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""devjam-check-updates - which source packages of dev-jam/debian have a
+newer upstream or Debian version?
+
+Two kinds of check:
+  watch   every debian/watch in debian-packages (DIR/debian/watch) and in
+          debian-opensesame-psychopy (<source>-debian/watch): uscan --dehs,
+          in a temporary copy of the debian/ directory (uscan's git mode
+          clones next to it), several at a time;
+  Debian  every other source package in the apt repository's pool/ that is
+          also in Debian (backports ~bpoN+M, Debian packages rebuilt with
+          +devjamN): its version without those suffixes against Debian
+          sid, or against trixie, trixie-updates and trixie-security when
+          it is a trixie update (+deb13uN). The Sources indexes are cached
+          in ~/.cache/devjam-check-updates and fetched again only when
+          the mirror has a newer one.
+Not checked, and listed at the end: the native packages of
+debian-packages (no upstream) and source packages that are neither in
+Debian nor have a watch file.
+
+A holds file (default: update-holds in the debian-packages checkout) marks
+updates that are held back on purpose, one per line:
+  <source> <version|*> <reason>
+"*" holds every newer version, a version only that one (a later release
+shows up as new again). A hold whose package is up to date is reported
+as no longer needed.
+
+Exit status: 0 when nothing is new and nothing failed, 1 otherwise.
+"""
+
+import argparse
+import concurrent.futures
+import email.utils
+import lzma
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+
+HOME = os.path.expanduser("~")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")),
+                     "devjam-check-updates")
+
+
+# --- Debian version comparison (Policy 5.6.12) ------------------------------
+
+def _order(c):
+    if c == "~":
+        return -1
+    if c.isdigit():
+        return 0
+    if c.isalpha():
+        return ord(c)
+    return ord(c) + 256
+
+
+def _cmp_part(a, b):
+    while a or b:
+        na = re.match(r"\D*", a).group()
+        nb = re.match(r"\D*", b).group()
+        for i in range(max(len(na), len(nb))):
+            ca = _order(na[i]) if i < len(na) else 0
+            cb = _order(nb[i]) if i < len(nb) else 0
+            if ca != cb:
+                return -1 if ca < cb else 1
+        a, b = a[len(na):], b[len(nb):]
+        da = re.match(r"\d*", a).group()
+        db = re.match(r"\d*", b).group()
+        if int(da or 0) != int(db or 0):
+            return -1 if int(da or 0) < int(db or 0) else 1
+        a, b = a[len(da):], b[len(db):]
+    return 0
+
+
+def _split(v):
+    epoch, _, rest = v.rpartition(":") if ":" in v else ("0", "", v)
+    up, _, rev = rest.rpartition("-") if "-" in rest else (rest, "", "")
+    return int(epoch or 0), up, rev
+
+
+def vercmp(a, b):
+    ea, ua, ra = _split(a)
+    eb, ub, rb = _split(b)
+    if ea != eb:
+        return -1 if ea < eb else 1
+    return _cmp_part(ua, ub) or _cmp_part(ra, rb)
+
+
+# --- helpers ----------------------------------------------------------------
+
+def changelog(path):
+    """Source and Version of a debian/changelog."""
+    out = subprocess.run(["dpkg-parsechangelog", "-l", path, "-c", "1"],
+                         capture_output=True, text=True, check=True).stdout
+    fields = dict(re.findall(r"^(Source|Version): (.*)$", out, re.M))
+    return fields["Source"].strip(), fields["Version"].strip()
+
+
+def upstream_part(version):
+    v = version.split(":", 1)[-1]
+    return v.rsplit("-", 1)[0] if "-" in v else v
+
+
+def read_format(debian_dir):
+    try:
+        with open(os.path.join(debian_dir, "source", "format")) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def fetch(url):
+    """Path of a cached copy of url, fetched again when the server has a newer one."""
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, re.sub(r"[^A-Za-z0-9._-]", "_", url.split("://", 1)[-1]))
+    req = urllib.request.Request(url, headers={"User-Agent": "devjam-check-updates"})
+    if os.path.exists(path):
+        req.add_header("If-Modified-Since",
+                       email.utils.formatdate(os.path.getmtime(path), usegmt=True))
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(path + ".part", "wb") as f:
+            shutil.copyfileobj(r, f)
+            mtime = r.headers.get("Last-Modified")
+        os.replace(path + ".part", path)
+        if mtime:
+            t = email.utils.parsedate_to_datetime(mtime).timestamp()
+            os.utime(path, (t, t))
+    except urllib.error.HTTPError as e:
+        if e.code != 304:
+            raise
+    return path
+
+
+def sources_index(urls):
+    """{source: highest version} over the Sources.xz files at urls."""
+    best = {}
+    for url in urls:
+        pkg = None
+        try:
+            path = fetch(url)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and "/main/" not in url:  # a suite without that component
+                continue
+            sys.exit(f"devjam-check-updates: {url}: {e}")
+        except (urllib.error.URLError, OSError) as e:
+            sys.exit(f"devjam-check-updates: {url}: {e}")
+        with lzma.open(path, "rt", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Package: "):
+                    pkg = line[9:].strip()
+                elif line.startswith("Version: ") and pkg:
+                    v = line[9:].strip()
+                    if pkg not in best or vercmp(v, best[pkg]) > 0:
+                        best[pkg] = v
+    return best
+
+
+def read_holds(path):
+    holds = {}
+    if not path or not os.path.exists(path):
+        return holds
+    with open(path) as f:
+        for n, line in enumerate(f, 1):
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split(None, 2)
+            if len(parts) < 2:
+                sys.exit(f"{path}:{n}: expected '<source> <version|*> <reason>'")
+            holds[parts[0]] = (parts[1], parts[2] if len(parts) > 2 else "")
+    return holds
+
+
+# --- the two checks ---------------------------------------------------------
+
+def watch_jobs(packages_dir, lab_dir):
+    """(source, version, where, debian dir) for every watch file."""
+    jobs = []
+    if packages_dir:
+        for d in sorted(os.listdir(packages_dir)):
+            deb = os.path.join(packages_dir, d, "debian")
+            if os.path.isfile(os.path.join(deb, "watch")):
+                src, ver = changelog(os.path.join(deb, "changelog"))
+                jobs.append((src, ver, "debian-packages", deb))
+    if lab_dir:
+        for d in sorted(os.listdir(lab_dir)):
+            deb = os.path.join(lab_dir, d)
+            if d.endswith("-debian") and os.path.isfile(os.path.join(deb, "watch")):
+                src, ver = changelog(os.path.join(deb, "changelog"))
+                jobs.append((src, ver, "lab", deb))
+    return jobs
+
+
+def run_uscan(job, tmp):
+    src, ver, where, deb = job
+    work = os.path.join(tmp, src)
+    shutil.copytree(deb, os.path.join(work, "debian"), symlinks=True)
+    try:
+        p = subprocess.run(["uscan", "--no-conf", "--dehs", "--no-download"], cwd=work,
+                           capture_output=True, text=True, timeout=600)
+        out = p.stdout
+    except subprocess.TimeoutExpired:
+        return dict(src=src, ours=ver, where=where, state="error", note="uscan timed out")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    try:
+        root = ET.fromstring(out[out.find("<dehs"):]) if "<dehs" in out else None
+    except ET.ParseError:
+        root = None
+    if root is None:
+        return dict(src=src, ours=ver, where=where, state="error",
+                    note=(p.stderr.strip().splitlines() or ["no output from uscan"])[-1])
+    status = (root.findtext("status") or "").strip()
+    up = (root.findtext("upstream-version") or "").strip()
+    err = " ".join((root.findtext("errors") or "").split())
+    state = {"up to date": "ok", "newer package available": "new",
+             "only older package available": "older"}.get(status)
+    if not state:
+        return dict(src=src, ours=ver, where=where, state="error",
+                    note=err or f"uscan status '{status}'")
+    return dict(src=src, ours=ver, where=where, state=state, theirs=up,
+                note="git snapshot: check its branch by hand" if state == "older"
+                and re.search(r"[~+]git", ver) else "")
+
+
+def pool_sources(repo_dir):
+    """{source: (version, component)} of the .dsc files in pool/."""
+    found = {}
+    pool = os.path.join(repo_dir, "pool")
+    for comp in sorted(os.listdir(pool)):
+        cdir = os.path.join(pool, comp)
+        for name in sorted(os.listdir(cdir)):
+            if not name.endswith(".dsc"):
+                continue
+            src = ver = None
+            with open(os.path.join(cdir, name), encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if line.startswith("Source: "):
+                        src = line[8:].strip()
+                    elif line.startswith("Version: "):
+                        ver = line[9:].strip()
+            if src and ver:
+                found[src] = (ver, comp)
+    return found
+
+
+def debian_base(version):
+    """Our version without the local suffixes: ~bpoN+M, +devjamN."""
+    v = re.sub(r"~bpo\d+\+\d+$", "", version)
+    return re.sub(r"\+devjam\d+$", "", v)
+
+
+# --- main -------------------------------------------------------------------
+
+def main():
+    ap = argparse.ArgumentParser(
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=__doc__.split("\n\nExit status:")[0],
+        epilog="Exit status: 0 when nothing is new and nothing failed, 1 otherwise.")
+    ap.add_argument("-p", metavar="DIR", default=os.path.join(HOME, "git/debian-packages"),
+                    help="debian-packages checkout (default: %(default)s)")
+    ap.add_argument("-l", metavar="DIR", default=os.path.join(HOME, "git/debian-opensesame-psychopy"),
+                    help="debian-opensesame-psychopy checkout (default: %(default)s)")
+    ap.add_argument("-r", metavar="DIR", default=os.path.join(HOME, "git/debian"),
+                    help="apt repository checkout with pool/ (default: %(default)s)")
+    ap.add_argument("-H", metavar="FILE", help="holds file (default: update-holds in the -p checkout)")
+    ap.add_argument("-m", metavar="URL", default="https://deb.debian.org/debian",
+                    help="Debian mirror (default: %(default)s)")
+    ap.add_argument("-s", metavar="URL", default="https://security.debian.org/debian-security",
+                    help="Debian security mirror (default: %(default)s)")
+    ap.add_argument("-j", metavar="N", type=int, default=4, help="uscan runs at a time (default: 4)")
+    ap.add_argument("-a", action="store_true", help="also list the packages that are up to date")
+    ap.add_argument("--no-watch", action="store_true", help="skip the watch files")
+    ap.add_argument("--no-debian", action="store_true", help="skip the comparison with Debian")
+    args = ap.parse_args()
+
+    for d in (args.p, args.l, args.r):
+        if not os.path.isdir(d):
+            sys.exit(f"{ap.prog}: no such directory: {d}")
+    holds_path = args.H or os.path.join(args.p, "update-holds")
+    holds = read_holds(holds_path)
+
+    results = []
+    jobs = watch_jobs(args.p, args.l)
+    watched = {j[0] for j in jobs}
+    native = set()
+    for d in sorted(os.listdir(args.p)):
+        deb = os.path.join(args.p, d, "debian")
+        if os.path.isfile(os.path.join(deb, "changelog")) and read_format(deb) == "3.0 (native)":
+            native.add(changelog(os.path.join(deb, "changelog"))[0])
+
+    if not args.no_watch:
+        if not shutil.which("uscan"):
+            sys.exit(f"{ap.prog}: uscan not found (package devscripts); or use --no-watch")
+        print(f"uscan: {len(jobs)} watch files ...", file=sys.stderr)
+        with tempfile.TemporaryDirectory(prefix="devjam-check-updates.") as tmp, \
+                concurrent.futures.ThreadPoolExecutor(max(1, args.j)) as ex:
+            results += ex.map(lambda j: run_uscan(j, tmp), jobs)
+
+    not_checked = []
+    if not args.no_debian:
+        print("Debian: Sources of sid and trixie ...", file=sys.stderr)
+        comps = ["main", "contrib", "non-free", "non-free-firmware"]
+        sid = sources_index(f"{args.m}/dists/sid/{c}/source/Sources.xz" for c in comps)
+        trixie = sources_index([f"{args.m}/dists/{s}/{c}/source/Sources.xz"
+                                for s in ("trixie", "trixie-updates") for c in comps]
+                               + [f"{args.s}/dists/trixie-security/{c}/source/Sources.xz"
+                                  for c in comps])
+        for src, (ver, comp) in sorted(pool_sources(args.r).items()):
+            if src in watched or src in native:
+                continue
+            base = debian_base(ver)
+            if re.search(r"\+deb13u\d+$", base):
+                idx, where = trixie, "Debian trixie"
+            else:
+                idx, where = sid, "Debian sid"
+            if src not in idx:
+                not_checked.append(src)
+                continue
+            theirs = idx[src]
+            c = vercmp(theirs, base)
+            results.append(dict(src=src, ours=ver, where=where, theirs=theirs,
+                                state="new" if c > 0 else "ok",
+                                note="" if c >= 0 else "ours is newer"))
+
+    # Holds
+    for r in results:
+        h = holds.get(r["src"])
+        if not h:
+            continue
+        hv, reason = h
+        if r["state"] in ("new", "older") and (hv == "*" or hv == r.get("theirs")):
+            r["state"], r["note"] = "held", reason
+        elif r["state"] == "new":
+            r["note"] = f"held at {hv} only: {reason}"
+        elif r["state"] == "ok":
+            r["note"] = f"hold for {hv} no longer needed"
+            r["state"] = "stale"
+
+    def show(title, rows, with_theirs=True):
+        if not rows:
+            return
+        print(f"\n{title}")
+        w = max(len(r["src"]) for r in rows)
+        wo = max(len(r["ours"]) for r in rows)
+        for r in rows:
+            line = f"  {r['src']:<{w}}  {r['ours']:<{wo}}"
+            if with_theirs and r.get("theirs"):
+                line += f"  -> {r['theirs']}"
+            line += f"  ({r['where']})"
+            if r.get("note"):
+                line += f"  {r['note']}"
+            print(line)
+
+    by = lambda s: [r for r in sorted(results, key=lambda r: r["src"]) if r["state"] == s]
+    show("NEW (newer upstream or Debian version):", by("new"))
+    show("ERROR (could not check):", by("error"), with_theirs=False)
+    show("HELD (newer version, held back in the holds file):", by("held"))
+    show("OLDER (only an older upstream version found):", by("older"))
+    show("HOLDS NO LONGER NEEDED (package up to date):", by("stale"))
+    if args.a:
+        show("UP TO DATE:", by("ok"))
+    if not args.no_debian:
+        print(f"\nNot checked: {len(native)} native packages of debian-packages (no upstream)")
+        if not_checked:
+            print(f"  and {len(not_checked)} source packages without a watch file and not in Debian:")
+            print("  " + " ".join(not_checked))
+    counts = {s: len(by(s)) for s in ("new", "error", "held", "older", "stale", "ok")}
+    print(f"\n{len(results)} checked: {counts['new']} new, {counts['error']} errors, "
+          f"{counts['held']} held, {counts['older']} older, {counts['ok'] + counts['stale']} up to date"
+          + (f" ({holds_path})" if holds else ""))
+    sys.exit(1 if counts["new"] or counts["error"] else 0)
+
+
+if __name__ == "__main__":
+    main()
