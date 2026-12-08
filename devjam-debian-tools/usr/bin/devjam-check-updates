@@ -5,8 +5,8 @@
 newer upstream or Debian version?
 
 Two kinds of check:
-  watch   every debian/watch in debian-packages (DIR/debian/watch) and in
-          debian-opensesame-psychopy (<source>-debian/watch): uscan --dehs,
+  watch   every debian/watch in debian-devjam-sources (DIR/debian/watch) and in
+          debian-science-sources (<source>-debian/watch): uscan --dehs,
           in a temporary copy of the debian/ directory (uscan's git mode
           clones next to it), several at a time;
   Debian  every other source package in the apt repository's pool/ that is
@@ -17,10 +17,10 @@ Two kinds of check:
           in ~/.cache/devjam-check-updates and fetched again only when
           the mirror has a newer one.
 Not checked, and listed at the end: the native packages of
-debian-packages (no upstream) and source packages that are neither in
+debian-devjam-sources (no upstream) and source packages that are neither in
 Debian nor have a watch file.
 
-A holds file (default: update-holds in the debian-packages checkout) marks
+A holds file (default: update-holds in the debian-devjam-sources checkout) marks
 updates that are held back on purpose, one per line:
   <source> <version|*> <reason>
 "*" holds every newer version, a version only that one (a later release
@@ -188,7 +188,7 @@ def watch_jobs(packages_dir, lab_dir):
             deb = os.path.join(packages_dir, d, "debian")
             if os.path.isfile(os.path.join(deb, "watch")):
                 src, ver = changelog(os.path.join(deb, "changelog"))
-                jobs.append((src, ver, "debian-packages", deb))
+                jobs.append((src, ver, "debian-devjam-sources", deb))
     if lab_dir:
         for d in sorted(os.listdir(lab_dir)):
             deb = os.path.join(lab_dir, d)
@@ -264,10 +264,10 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=__doc__.split("\n\nExit status:")[0],
         epilog="Exit status: 0 when nothing is new and nothing failed, 1 otherwise.")
-    ap.add_argument("-p", metavar="DIR", default=os.path.join(HOME, "git/debian-packages"),
-                    help="debian-packages checkout (default: %(default)s)")
-    ap.add_argument("-l", metavar="DIR", default=os.path.join(HOME, "git/debian-opensesame-psychopy"),
-                    help="debian-opensesame-psychopy checkout (default: %(default)s)")
+    ap.add_argument("-p", metavar="DIR", default=os.path.join(HOME, "git/debian-devjam-sources"),
+                    help="debian-devjam-sources checkout (default: %(default)s)")
+    ap.add_argument("-l", metavar="DIR", default=os.path.join(HOME, "git/debian-science-sources"),
+                    help="debian-science-sources checkout (default: %(default)s)")
     ap.add_argument("-r", metavar="DIR", default=os.path.join(HOME, "git/debian"),
                     help="apt repository checkout with pool/ (default: %(default)s)")
     ap.add_argument("-H", metavar="FILE", help="holds file (default: update-holds in the -p checkout)")
@@ -368,7 +368,7 @@ def main():
     if args.a:
         show("UP TO DATE:", by("ok"))
     if not args.no_debian:
-        print(f"\nNot checked: {len(native)} native packages of debian-packages (no upstream)")
+        print(f"\nNot checked: {len(native)} native packages of debian-devjam-sources (no upstream)")
         if not_checked:
             print(f"  and {len(not_checked)} source packages without a watch file and not in Debian:")
             print("  " + " ".join(not_checked))

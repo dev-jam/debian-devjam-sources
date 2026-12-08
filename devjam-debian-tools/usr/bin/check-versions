@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# check-versions — check the Version fields in a debian-packages checkout
+# check-versions — check the Version fields in a debian-devjam-sources checkout
 # against the version rule and against the debs published in the apt
 # repository checkout.
 #
@@ -44,7 +44,7 @@ usage() {
     cat <<EOF
 Usage: ${0##*/} [-v] [-f] PACKAGES_DIR [REPO_DIR]
 
-  PACKAGES_DIR  git checkout of debian-packages
+  PACKAGES_DIR  git checkout of debian-devjam-sources
   REPO_DIR      git checkout of the apt repository (debian); without it the
                 published versions are not checked
   -v            also list every version step of every package

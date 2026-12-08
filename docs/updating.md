@@ -12,7 +12,7 @@ devjam-check-updates
 ```
 
 (devjam-debian-tools; `-h` for the options.) It reads the checkouts
-`~/git/debian-packages`, `~/git/debian-opensesame-psychopy` and
+`~/git/debian-devjam-sources`, `~/git/debian-science-sources` and
 `~/git/debian` (`-p`, `-l`, `-r` for other paths) and checks:
 
 * every `debian/watch` of both packaging repositories with `uscan`;
@@ -23,7 +23,7 @@ devjam-check-updates
 
 The output lists NEW versions first, then ERRORs (a watch file that did
 not work), then HELD and OLDER ones, and at the end what it cannot check:
-the native packages of debian-packages (they have no upstream), your own
+the native packages of debian-devjam-sources (they have no upstream), your own
 OpenSesame/PsychoPy plugins and xlibre. Exit status 1 means something is
 new or failed.
 
@@ -41,28 +41,39 @@ uscan sees only the release tags. Look at the branch by hand.
 
 | Kind | Version | Next build of the same upstream | New upstream |
 | --- | --- | --- | --- |
-| debian-packages, native | `X.Y.Z` | Z + 1 (only `debian/` changed) | Y + 1, Z = 0 (installed files changed) |
-| debian-packages, quilt | `<upstream>-N` | N + 1 | `<new upstream>-1` |
-| debian-opensesame-psychopy | `<upstream>-0+devjamN` | N + 1 | `<new upstream>-0+devjam1` |
+| debian-devjam-sources, native | `X.Y.Z` | Z + 1 (only `debian/` changed) | Y + 1, Z = 0 (installed files changed) |
+| debian-devjam-sources, quilt | `<upstream>-N` | N + 1 | `<new upstream>-1` |
+| debian-science-sources | `<upstream>-0+devjamN` | N + 1 | `<new upstream>-0+devjam1` |
 | backport | `<debian version>~bpo13+N` | `--revision=N` of bpo-build | the new Debian version, `~bpo13+1` |
 | Debian package with a local change | `<debian version>+devjamN` | N + 1 | the new Debian version, `+devjam1` |
 
 A published version is never rebuilt with other contents. `check-versions
-~/git/debian-packages ~/git/debian` checks the rule for debian-packages.
+~/git/debian-devjam-sources ~/git/debian` checks the rule for debian-devjam-sources.
+
+**Old repository name.** Until December 2026 this repository was
+`dev-jam/debian-packages` (and debian-science-sources was
+`dev-jam/debian-opensesame-psychopy`); GitHub redirects the old names. A
+package that has not had a new version since then still names the old
+repository in `debian/control` (`Vcs-Git`, `Vcs-Browser`) and
+`debian/copyright` (`Source`). Change that with its next version:
+
+```bash
+sed -i 's#dev-jam/debian-packages\b#dev-jam/debian-devjam-sources#' DIR/debian/control DIR/debian/copyright
+```
 
 ## 3. Updating, per kind
 
-### debian-packages: native packages
+### debian-devjam-sources: native packages
 
 The files are in the package directory itself.
 
 1. Change the files; add a changelog entry with the next version
    (`dch -c DIR/debian/changelog -v X.Y.Z`).
 2. `build-deb-package DIR` (into `dist/`, with lintian).
-3. `check-versions ~/git/debian-packages ~/git/debian`.
-4. Publish (section 4) and commit and push debian-packages.
+3. `check-versions ~/git/debian-devjam-sources ~/git/debian`.
+4. Publish (section 4) and commit and push debian-devjam-sources.
 
-### debian-packages: packages with an upstream project (quilt)
+### debian-devjam-sources: packages with an upstream project (quilt)
 
 The directory holds only `debian/`; `debian/watch` finds the upstream
 tarball (git mode for upstreams without release tags: S, smt-manager,
@@ -80,7 +91,7 @@ titta-demo).
    for new dependencies or files, and test the package.
 4. Publish (section 4), commit and push.
 
-### debian-opensesame-psychopy
+### debian-science-sources
 
 One `<source>-debian/` directory per source package; see that
 repository's README.
@@ -139,7 +150,7 @@ only compares it with sid.
   from their repositories when you release them.
 * xlibre: its own build process.
 * Wheel repacks: ffpyplayer (`scripts/build-wheels.sh` in
-  debian-opensesame-psychopy), pylink, tittapy, tittalslpy and the eyelink
+  debian-science-sources), pylink, tittapy, tittalslpy and the eyelink
   packages (whl2deb): look at PyPI by hand.
 
 ## 4. Publishing (all kinds)

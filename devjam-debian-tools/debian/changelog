@@ -1,3 +1,14 @@
+devjam-debian-tools (1.6.0) unstable; urgency=medium
+
+  * Repositories renamed: dev-jam/debian-packages is now
+    dev-jam/debian-devjam-sources and dev-jam/debian-opensesame-psychopy
+    is now dev-jam/debian-science-sources, and so are their checkouts in
+    ~/git. devjam-check-updates takes ~/git/debian-devjam-sources and
+    ~/git/debian-science-sources by default; Vcs-Git, Vcs-Browser and the
+    Source in debian/copyright name the new repository.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Tue, 08 Dec 2026 08:59:07 +0100
+
 devjam-debian-tools (1.5.0) unstable; urgency=medium
 
   * New command devjam-check-updates: which source packages of
