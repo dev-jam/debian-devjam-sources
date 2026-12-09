@@ -2,8 +2,8 @@
 
 Debian Policy (section 12.1) says that each program, utility and function
 should have an associated manual page. None of the commands in these
-packages has one yet, so lintian reports `no-manual-page` for 91 commands
-(92 with `s-benchmark-copy`).
+packages has one yet, so lintian reports `no-manual-page` for 92 commands
+(93 with `s-benchmark-copy`).
 The warning is overridden in each package (`usr/share/lintian/overrides/`)
 until man pages are written; this file records which commands actually need
 one.
@@ -42,6 +42,7 @@ that change system behaviour. These need a man page most.
 | devjam-mpv-config | `switch-mpv-config` | yes | Choose the mpv profile for a lab monitor |
 | devjam-x11-monitor-config | `switch-x11-monitor` | yes | Choose the X11 profile for a lab monitor |
 | devjam-system-config | `switch-io` | no | Choose an I/O scheduler preset |
+| devjam-grub-tools | `update-rescue-images` | yes | Download new Rescuezilla, Clonezilla and Super Grub2 Disk images for the GRUB menu |
 | devjam-pipewire-scripts | `switch2alsa`, `switch2alsa-persistent`, `switch2pipewire`, `switch2pipewire-persistent`, `pipewire-restart` | no | Switch between PipeWire and ALSA only mode (one shared man page would do) |
 
 ## Priority 2: maintainer and build tooling

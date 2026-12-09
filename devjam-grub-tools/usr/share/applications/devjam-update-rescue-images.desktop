@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Update Rescue Images
+Comment=Download new Rescuezilla, Clonezilla and Super Grub2 Disk images for the GRUB menu
+Exec=/usr/sbin/update-rescue-images --pause
+Icon=utilities-terminal
+Terminal=true
+Categories=System;
+Keywords=grub;rescuezilla;clonezilla;supergrub2;iso;rescue;backup;

@@ -1,6 +1,13 @@
 #!/bin/sh
 set -e
 
+# See preinst: drop the kept Super Grub2 Disk images when the upgrade
+# fails; the old version still has its own files.
+if [ "$1" = abort-upgrade ]; then
+	rm -f /boot/tools/bios/supergrub2-classic-2.06s4-multiarch-CD.iso.devjam-keep \
+		/boot/tools/efi/supergrub2-classic-2.06s4-x86_64_efi-STANDALONE.EFI.devjam-keep
+fi
+
 #DEBHELPER#
 
 if [ -e /boot/grub/grub.cfg ] && [ -x "`which update-grub2 2>/dev/null`" ] ; then

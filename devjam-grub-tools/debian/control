@@ -4,15 +4,22 @@ Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
-Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-grub-tools
-Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-grub-tools]
+Vcs-Browser: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-grub-tools
+Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-grub-tools]
 
 Package: devjam-grub-tools
 Architecture: all
 Depends: ${misc:Depends},
- devjam-grub-boot-isos
+ curl,
+ devjam-grub-boot-isos,
+ jq
+Recommends: sudo
 Description: Grub boot items by devjam
  Extra GRUB menu entries: Rescuezilla and Clonezilla (ISO images in
- /boot/iso), Super GRUB2 Disk, a hardware info screen, and
- shutdown/reboot. The menus that boot any ISO image from a boot-isos
- directory are in devjam-grub-boot-isos.
+ /boot/iso), Super GRUB2 Disk (images in /boot/tools), a hardware info
+ screen, and shutdown/reboot. The menus that boot any ISO image from a
+ boot-isos directory are in devjam-grub-boot-isos.
+ .
+ update-rescue-images (also in the application menu) downloads the
+ newest Rescuezilla, Clonezilla live and Super GRUB2 Disk images,
+ checks their SHA-256 and removes the old ones.

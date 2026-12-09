@@ -1,6 +1,25 @@
 #!/bin/sh
 set -e
 
+# See preinst: put back the Super Grub2 Disk images that dpkg removed on
+# the upgrade from a version that shipped them.
+SG2D_FILES="/boot/tools/bios/supergrub2-classic-2.06s4-multiarch-CD.iso
+/boot/tools/efi/supergrub2-classic-2.06s4-x86_64_efi-STANDALONE.EFI"
+
+if [ "$1" = configure ]; then
+	for f in $SG2D_FILES; do
+		[ -f "$f.devjam-keep" ] || continue
+		if [ -e "$f" ]; then
+			rm -f "$f.devjam-keep"
+		else
+			mv "$f.devjam-keep" "$f"
+		fi
+	done
+	if [ -z "$2" ]; then
+		echo "devjam-grub-tools: run update-rescue-images to download the Rescuezilla, Clonezilla and Super Grub2 Disk images."
+	fi
+fi
+
 #DEBHELPER#
 
 if [ -e /boot/grub/grub.cfg ] && [ -x "`which update-grub2 2>/dev/null`" ] ; then

@@ -1,3 +1,27 @@
+devjam-grub-tools (1.32.0) unstable; urgency=medium
+
+  * New command update-rescue-images (/usr/sbin) with a desktop entry
+    (Update Rescue Images): looks up the newest Rescuezilla (GitHub),
+    Clonezilla live (stable) and Super Grub2 Disk (SourceForge) release,
+    downloads it as the calling user into ~/.cache, checks its SHA-256,
+    and only then installs it into /boot/iso or /boot/tools as root
+    (sudo) and removes the old image. --check only reports.
+  * The Super Grub2 Disk images are no longer shipped: they could not be
+    updated without a new package version, and an image replaced by hand
+    would have been a file that dpkg owns. update-rescue-images installs
+    them in /boot/tools/bios and /boot/tools/efi. On the upgrade from an
+    earlier version, preinst and postinst keep the installed 2.06s4
+    images, so the menu works without network until the next update.
+  * 55_supergrub2disk lists every image in /boot/tools when GRUB runs,
+    like 50_rescuezilla and 51_clonezilla, instead of naming 2.06s4.
+  * Depends on curl and jq, Recommends sudo.
+  * debian/copyright: drop the Files paragraph for the Super Grub2 Disk
+    images; drop the source lintian override for the EFI image.
+  * Lintian override for no-manual-page (docs/man-pages.md).
+  * Vcs-* and Source point to dev-jam/debian-devjam-sources.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 09 Dec 2026 18:30:00 +0100
+
 devjam-grub-tools (1.31.0) unstable; urgency=medium
 
   * The ISO menus 59_boot-personal-isos, 60_boot-local-isos,

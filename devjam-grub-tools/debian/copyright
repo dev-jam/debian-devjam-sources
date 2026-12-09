@@ -1,20 +1,10 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: devjam-grub-tools
-Source: https://github.com/dev-jam/debian-packages/tree/main/devjam-grub-tools
+Source: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-grub-tools
 
 Files: *
 Copyright: 2022-2026 Bob Rosbag <mail@bobrosbag.nl>
 License: GPL-3.0-or-later
-
-Files: boot/tools/*
-Copyright: 2009-2015 Adrian Gibanel Lopez
-           Free Software Foundation, Inc. (GNU GRUB)
-License: GPL-3.0-or-later
-Comment: Super Grub2 Disk 2.06s4 (supergrub2-classic), shipped as released.
- Authors: Adrian Gibanel Lopez, Jordan Uggla, Marcel Krause (AUTHORS).
- The images are built from GNU GRUB 2.06. Corresponding source: tag
- 2.06s4 of https://github.com/supergrub/supergrub and
- https://git.savannah.gnu.org/git/grub.git (tag grub-2.06).
 
 License: GPL-3.0-or-later
  This program is free software; you can redistribute it and/or modify

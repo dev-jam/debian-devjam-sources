@@ -1,6 +1,22 @@
 #!/bin/sh
 set -e
 
+# Up to 1.31.0 this package shipped the Super Grub2 Disk images in
+# /boot/tools; since 1.32.0 update-rescue-images manages them. dpkg
+# removes files that the new version no longer ships, so keep a copy for
+# postinst, which puts it back: the GRUB menu keeps working until
+# update-rescue-images runs.
+SG2D_FILES="/boot/tools/bios/supergrub2-classic-2.06s4-multiarch-CD.iso
+/boot/tools/efi/supergrub2-classic-2.06s4-x86_64_efi-STANDALONE.EFI"
+
+if [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 1.32.0~; then
+	for f in $SG2D_FILES; do
+		if [ -f "$f" ]; then
+			ln -f "$f" "$f.devjam-keep" 2>/dev/null || cp -p "$f" "$f.devjam-keep"
+		fi
+	done
+fi
+
 #DEBHELPER#
 
 exit 0

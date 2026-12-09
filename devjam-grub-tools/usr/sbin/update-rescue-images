@@ -1,0 +1,466 @@
+#!/bin/bash
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# update-rescue-images: fetch the newest rescue images that the GRUB menu
+# of devjam-grub-tools boots, verify their SHA-256, install them and
+# remove the old ones.
+#
+#   Rescuezilla       /boot/iso/rescuezilla-<ver>-64bit.<flavor>.iso
+#   Clonezilla live   /boot/iso/clonezilla-live-<ver>-amd64.iso
+#   Super Grub2 Disk  /boot/tools/bios/supergrub2-classic-<ver>-multiarch-CD.iso
+#                     /boot/tools/efi/supergrub2-classic-<ver>-x86_64_efi-STANDALONE.EFI
+#
+# Phase 1 runs as the calling user: look up the newest releases, download
+# into a cache directory and check the SHA-256 there. Phase 2 needs root
+# (sudo when not root) and only copies verified files into /boot, checks
+# the copy and removes the old images. 50_rescuezilla, 51_clonezilla and
+# 55_supergrub2disk look for the files when GRUB runs, so no update-grub
+# is needed.
+
+set -euo pipefail
+
+ISO_DIR=/boot/iso
+SG2D_BIOS_DIR=/boot/tools/bios
+SG2D_EFI_DIR=/boot/tools/efi
+
+RESCUEZILLA_REPO=rescuezilla/rescuezilla
+CLONEZILLA_NCHC=https://free.nchc.org.tw/clonezilla-live/stable
+CLONEZILLA_SF=https://sourceforge.net/projects/clonezilla/files/clonezilla_live_stable
+SG2D_SF=https://sourceforge.net/projects/supergrub2/files
+
+CHECK_ONLY=0
+KEEP_OLD=0
+PAUSE=0
+RZ_FLAVOR=""
+ONLY=""
+
+CURL=(curl --fail --location --proto '=https' --connect-timeout 20)
+
+if [ -t 1 ]; then
+	C_OK=$'\e[32m' C_UPD=$'\e[33m' C_ERR=$'\e[31m' C_OFF=$'\e[0m'
+else
+	C_OK="" C_UPD="" C_ERR="" C_OFF=""
+fi
+
+usage() {
+	cat <<EOF
+Usage: ${0##*/} [OPTION]...
+
+Check Rescuezilla, Clonezilla live and Super Grub2 Disk for a newer
+release, download it, verify its SHA-256, install it and remove the old
+image. Missing images are installed as well.
+
+  $ISO_DIR          Rescuezilla and Clonezilla live ISO
+  $SG2D_BIOS_DIR  Super Grub2 Disk multiarch CD image (BIOS)
+  $SG2D_EFI_DIR   Super Grub2 Disk x86_64 EFI image
+
+Downloads run as the calling user and go to
+\${XDG_CACHE_HOME:-~/.cache}/update-rescue-images first. Only the
+installation into /boot runs as root, with sudo when needed. A verified
+download that could not be installed is used again by the next run.
+
+Options:
+  -c, --check             only report, download and install nothing
+  -k, --keep-old          keep the old images next to the new ones
+  -o, --only NAME         only handle NAME: rescuezilla, clonezilla or
+                          supergrub2
+  -f, --flavor FLAVOR     Rescuezilla Ubuntu base (noble, questing,
+                          resolute, ...); default: the one of the
+                          installed ISO, else the newest in the release
+  -p, --pause             wait for Enter before exiting (desktop entry)
+  -h, --help              show this help
+
+A GitHub token (GITHUB_TOKEN, or "gh auth token") is sent to
+api.github.com only, when available.
+
+Exit status: 0 when everything is up to date or updated, 1 when an image
+is newer (--check) or something failed.
+EOF
+}
+
+die() { printf '%s\n' "${C_ERR}Error:${C_OFF} $*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-c|--check) CHECK_ONLY=1 ;;
+		-k|--keep-old) KEEP_OLD=1 ;;
+		-p|--pause) PAUSE=1 ;;
+		-o|--only) [ $# -ge 2 ] || die "$1 needs an argument"; ONLY=$2; shift ;;
+		-f|--flavor) [ $# -ge 2 ] || die "$1 needs an argument"; RZ_FLAVOR=$2; shift ;;
+		-h|--help) usage; exit 0 ;;
+		*) printf 'Unknown option: %s\n\n' "$1" >&2; usage >&2; exit 1 ;;
+	esac
+	shift
+done
+
+TMP_FILES=()
+on_exit() {
+	local rc=$?
+	[ ${#TMP_FILES[@]} -eq 0 ] || rm -f -- "${TMP_FILES[@]}"
+	if [ "$PAUSE" -eq 1 ]; then
+		read -r -p "Press Enter to close. " _ || true
+	fi
+	exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM
+
+case "$ONLY" in
+	""|rescuezilla|clonezilla|supergrub2) ;;
+	*) die "unknown name for --only: $ONLY" ;;
+esac
+
+for cmd in curl jq sha256sum flock; do
+	command -v "$cmd" >/dev/null 2>&1 || die "$cmd is not installed"
+done
+
+# GitHub token: under sudo, take the gh login of the user who called sudo.
+if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+	if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+		GITHUB_TOKEN=$(sudo -u "$SUDO_USER" gh auth token 2>/dev/null || true)
+	else
+		GITHUB_TOKEN=$(gh auth token 2>/dev/null || true)
+	fi
+fi
+GITHUB_TOKEN=${GITHUB_TOKEN:-}
+
+CACHE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/update-rescue-images
+mkdir -p "$CACHE_DIR"
+exec 9>"$CACHE_DIR/.lock"
+flock -n 9 || die "another update-rescue-images is running"
+
+ERRORS=0
+NEWER=0
+
+# Images to install in phase 2, one entry per field.
+Q_NAME=() Q_DIR=() Q_TARGET=() Q_SHA=() Q_GLOB=()
+
+report() {	# status name message
+	local colour=$C_OK
+	case "$1" in
+		newer|missing|staged|update) colour=$C_UPD ;;
+		error) colour=$C_ERR; ERRORS=$((ERRORS + 1)) ;;
+	esac
+	printf '%-17s %s%-8s%s %s\n' "$2" "$colour" "$1" "$C_OFF" "$3"
+}
+
+detail() { printf '%27s%s\n' "" "$*"; }
+
+# Files in dir matching a glob, oldest version first.
+current_files() {	# dir glob
+	local f
+	for f in "$1"/$2; do
+		[ -f "$f" ] || continue
+		printf '%s\n' "${f##*/}"
+	done | sort -V
+}
+
+# SHA-256 of a file name in a checksum list on stdin ("<hash>  [*]<name>").
+sha_for() {	# name
+	awk -v f="$1" '{ n = $NF; sub(/^\*/, "", n); sub(/^.*\//, "", n)
+		if (n == f && $1 ~ /^[0-9a-fA-F]{64}$/) { print tolower($1); exit } }'
+}
+
+# Small requests (listings, checksums, API) into the variable var; on
+# failure the curl message goes to FETCH_ERR. No command substitution
+# around these calls, or FETCH_ERR is lost in the subshell.
+FETCH_ERR=""
+fetch_text() {	# var curl-args...
+	local var=$1 out rc=0
+	shift
+	out=$("${CURL[@]}" --silent --show-error --retry 2 --retry-delay 5 "$@" 2>&1) || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		FETCH_ERR=${out##*$'\n'}
+		[ -n "$FETCH_ERR" ] || FETCH_ERR="curl exit status $rc"
+		return "$rc"
+	fi
+	printf -v "$var" '%s' "$out"
+}
+
+github_api() {	# var path
+	local auth=()
+	[ -n "$GITHUB_TOKEN" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+	fetch_text "$1" -H 'Accept: application/vnd.github+json' "${auth[@]}" \
+		"https://api.github.com/$2"
+}
+
+# Download a large file. In a terminal curl shows a progress bar and its
+# own error message; otherwise the message goes to FETCH_ERR.
+download() {	# output url [curl args...]
+	local out=$1 url=$2 rc=0
+	shift 2
+	if [ -t 2 ]; then
+		"${CURL[@]}" --progress-bar --retry 1 --output "$out" "$@" "$url" || rc=$?
+		FETCH_ERR="curl exit status $rc"
+	else
+		FETCH_ERR=$("${CURL[@]}" --silent --show-error --retry 1 --output "$out" "$@" "$url" 2>&1) || rc=$?
+		FETCH_ERR=${FETCH_ERR##*$'\n'}
+	fi
+	return "$rc"
+}
+
+# Remove cached downloads of other versions of an image.
+prune_cache() {	# glob target
+	local f
+	for f in "$CACHE_DIR"/$1 "$CACHE_DIR"/$1.part; do
+		[ -f "$f" ] && [ "${f##*/}" != "$2" ] || continue
+		rm -f -- "$f"
+	done
+}
+
+# Return 0 when the image must be fetched; report its state either way.
+needs_update() {	# name target old_files
+	if grep -qxF -- "$2" <<<"$3"; then
+		report ok "$1" "$2"
+		return 1
+	fi
+	NEWER=$((NEWER + 1))
+	if [ -z "$3" ]; then
+		report missing "$1" "$2"
+	else
+		report newer "$1" "$2 (installed: $(paste -sd' ' <<<"$3"))"
+	fi
+	[ "$CHECK_ONLY" -eq 0 ]
+}
+
+# Download into the cache from the first URL that works, check the SHA-256
+# and queue the file for phase 2. A verified file from an earlier run is
+# used again.
+stage() {	# name dir glob target sha256 url...
+	local name=$1 dir=$2 glob=$3 target=$4 sha=$5 url ok=0
+	local file="$CACHE_DIR/$target" part="$CACHE_DIR/$target.part"
+	shift 5
+
+	if [ -f "$file" ] && [ "$(sha256sum <"$file" | cut -c1-64)" = "$sha" ]; then
+		detail "using the verified download from an earlier run"
+	else
+		rm -f -- "$file"
+		TMP_FILES+=("$part")
+		for url in "$@"; do
+			detail "downloading from ${url#https://}"
+			if download "$part" "$url" ${DL_ARGS[$url]:+${DL_ARGS[$url]}}; then
+				ok=1
+				break
+			fi
+			detail "failed: $FETCH_ERR"
+		done
+		if [ "$ok" -eq 0 ]; then
+			report error "$name" "download of $target failed"
+			return
+		fi
+		if [ "$(sha256sum <"$part" | cut -c1-64)" != "$sha" ]; then
+			rm -f -- "$part"
+			report error "$name" "SHA-256 mismatch for $target, nothing installed"
+			return
+		fi
+		mv -f -- "$part" "$file"
+	fi
+	Q_NAME+=("$name") Q_DIR+=("$dir") Q_TARGET+=("$target") Q_SHA+=("$sha") Q_GLOB+=("$glob")
+}
+declare -A DL_ARGS=()
+
+# GitHub rule (devjam CLAUDE.md): only use the API fallback while enough
+# requests are left; /rate_limit itself does not count.
+github_rate_ok() {
+	local json left reset min=20
+	[ -z "$GITHUB_TOKEN" ] || min=200
+	github_api json rate_limit || { detail "GitHub rate limit unknown: $FETCH_ERR"; return 1; }
+	left=$(jq -r '.resources.core.remaining // 0' <<<"$json")
+	reset=$(jq -r '.resources.core.reset // 0' <<<"$json")
+	if ! [ "$left" -ge "$min" ] 2>/dev/null; then
+		detail "GitHub API fallback skipped: $left requests left, reset at $(date -d "@$reset" +%H:%M)"
+		return 1
+	fi
+}
+
+check_rescuezilla() {
+	local name=Rescuezilla json tag ver flavors flavor target old url api_url sums_url sums sha
+	local glob='rescuezilla-*.iso'
+
+	old=$(current_files "$ISO_DIR" "$glob")
+	if ! github_api json "repos/$RESCUEZILLA_REPO/releases/latest"; then
+		report error "$name" "GitHub API: $FETCH_ERR"
+		return
+	fi
+	tag=$(jq -r '.tag_name' <<<"$json")
+	ver=${tag#v}
+
+	flavors=$(jq -r --arg v "$ver" '.assets[].name
+		| select(startswith("rescuezilla-\($v)-64bit.") and endswith(".iso"))
+		| ltrimstr("rescuezilla-\($v)-64bit.") | rtrimstr(".iso")' <<<"$json" | sort)
+	flavor=$RZ_FLAVOR
+	[ -n "$flavor" ] || flavor=$(sed -nE 's/^rescuezilla-.*-64bit\.([a-z]+)\.iso$/\1/p' <<<"$old" | tail -n 1)
+	[ -n "$flavor" ] || flavor=$(tail -n 1 <<<"$flavors")
+	if ! grep -qxF -- "$flavor" <<<"$flavors"; then
+		report error "$name" "release $tag has no $flavor ISO (has: $(paste -sd' ' <<<"$flavors")); use --flavor"
+		return
+	fi
+
+	target="rescuezilla-$ver-64bit.$flavor.iso"
+	prune_cache "$glob" "$target"
+	needs_update "$name" "$target" "$old" || return 0
+
+	url=$(jq -r --arg n "$target" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$json")
+	api_url=$(jq -r --arg n "$target" '.assets[] | select(.name == $n) | .url' <<<"$json")
+	case "$url" in
+		"https://github.com/$RESCUEZILLA_REPO/releases/download/"*) ;;
+		*) report error "$name" "unexpected download URL: $url"; return ;;
+	esac
+	sums_url=$(jq -r '.assets[] | select(.name == "SHA256SUM") | .browser_download_url' <<<"$json")
+	if [ -z "$sums_url" ]; then
+		report error "$name" "release $tag has no SHA256SUM"
+		return
+	fi
+	if ! fetch_text sums "$sums_url"; then
+		report error "$name" "SHA256SUM: $FETCH_ERR"
+		return
+	fi
+	sha=$(sha_for "$target" <<<"$sums")
+	[ -n "$sha" ] || { report error "$name" "no SHA-256 for $target in SHA256SUM"; return; }
+
+	# The plain download URL first, then the API asset route (as gh does).
+	# curl does not pass the token on to the storage host of the redirect.
+	local urls=("$url")
+	if github_rate_ok; then
+		urls+=("$api_url")
+		DL_ARGS[$api_url]="-H Accept:application/octet-stream"
+		if [ -n "$GITHUB_TOKEN" ]; then
+			local hdr
+			hdr=$(mktemp)
+			TMP_FILES+=("$hdr")
+			printf 'Authorization: Bearer %s\n' "$GITHUB_TOKEN" >"$hdr"
+			DL_ARGS[$api_url]+=" -H @$hdr"
+		fi
+	fi
+	stage "$name" "$ISO_DIR" "$glob" "$target" "$sha" "${urls[@]}"
+}
+
+check_clonezilla() {
+	local name="Clonezilla live" listing target ver old sums sha
+	local glob='clonezilla-live-*-amd64.iso'
+
+	old=$(current_files "$ISO_DIR" "$glob")
+	if ! fetch_text listing "$CLONEZILLA_NCHC/"; then
+		report error "$name" "stable listing: $FETCH_ERR"
+		return
+	fi
+	target=$(grep -oE 'clonezilla-live-[0-9][0-9.]*-[0-9]+-amd64\.iso' <<<"$listing" | sort -uV | tail -n 1)
+	[ -n "$target" ] || { report error "$name" "no amd64 ISO in $CLONEZILLA_NCHC/"; return; }
+	ver=${target#clonezilla-live-}
+	ver=${ver%-amd64.iso}
+
+	prune_cache "$glob" "$target"
+	needs_update "$name" "$target" "$old" || return 0
+
+	if ! fetch_text sums "$CLONEZILLA_NCHC/SHA256SUMS"; then
+		report error "$name" "SHA256SUMS: $FETCH_ERR"
+		return
+	fi
+	sha=$(sha_for "$target" <<<"$sums")
+	[ -n "$sha" ] || { report error "$name" "no SHA-256 for $target in SHA256SUMS"; return; }
+
+	# SourceForge mirrors first (closer to Europe), NCHC as fallback.
+	stage "$name" "$ISO_DIR" "$glob" "$target" "$sha" \
+		"$CLONEZILLA_SF/$ver/$target/download" "$CLONEZILLA_NCHC/$target"
+}
+
+check_supergrub2() {
+	local name="Super Grub2 Disk" listing latest base dir glob target old sums sha
+
+	if ! fetch_text listing "$SG2D_SF/"; then
+		report error "$name" "SourceForge listing: $FETCH_ERR"
+		return
+	fi
+	# Releases only (2.06s4): no betas, release candidates or tmp.
+	latest=$(grep -oE '/projects/supergrub2/files/[0-9]+\.[0-9]+s[0-9]+/' <<<"$listing" \
+		| cut -d/ -f5 | sort -uV | tail -n 1)
+	[ -n "$latest" ] || { report error "$name" "no release found in $SG2D_SF/"; return; }
+	base="$SG2D_SF/$latest/super_grub2_disk_$latest"
+
+	for dir in "$SG2D_BIOS_DIR" "$SG2D_EFI_DIR"; do
+		if [ "$dir" = "$SG2D_BIOS_DIR" ]; then
+			glob='supergrub2-classic-*-multiarch-CD.iso'
+			target="supergrub2-classic-$latest-multiarch-CD.iso"
+		else
+			glob='supergrub2-classic-*-x86_64_efi-STANDALONE.EFI'
+			target="supergrub2-classic-$latest-x86_64_efi-STANDALONE.EFI"
+		fi
+		old=$(current_files "$dir" "$glob")
+		prune_cache "$glob" "$target"
+		needs_update "$name" "$target" "$old" || continue
+
+		# One checksum file per image.
+		if ! fetch_text sums "$base/$target.sha256/download"; then
+			report error "$name" "$target.sha256: $FETCH_ERR"
+			continue
+		fi
+		sha=$(sha_for "$target" <<<"$sums")
+		[ -n "$sha" ] || sha=$(grep -oiE '\b[0-9a-f]{64}\b' <<<"$sums" | head -n 1 | tr 'A-F' 'a-f' || true)
+		[ -n "$sha" ] || { report error "$name" "no SHA-256 in $target.sha256"; continue; }
+
+		stage "$name" "$dir" "$glob" "$target" "$sha" "$base/$target/download"
+	done
+}
+
+# Free bytes in dir, or in its nearest existing parent.
+free_bytes() {	# dir
+	local d=$1
+	while [ ! -d "$d" ]; do d=$(dirname "$d"); done
+	df --output=avail -B1 "$d" | tail -n 1 | tr -d ' '
+}
+
+# Phase 2, as root: copy into place under a temporary name, check the
+# copy, rename it, remove the old images.
+ROOT_INSTALL='
+set -eu
+dir=$1 target=$2 sha=$3 glob=$4 keep=$5 src=$6
+part="$dir/.$target.part"
+mkdir -p "$dir"
+trap "rm -f -- \"\$part\"" EXIT
+install -m 0644 -T -- "$src" "$part"
+[ "$(sha256sum <"$part" | cut -c1-64)" = "$sha" ] || { echo "SHA-256 of the copy differs" >&2; exit 1; }
+mv -f -- "$part" "$dir/$target"
+trap - EXIT
+[ "$keep" = 1 ] && exit 0
+for f in "$dir"/$glob; do
+	[ -f "$f" ] && [ "${f##*/}" != "$target" ] || continue
+	rm -f -- "$f"
+	echo "removed ${f##*/}"
+done
+'
+
+install_queue() {
+	local i n=${#Q_TARGET[@]} size free out line as_root=()
+	[ "$n" -gt 0 ] || return 0
+	if [ "$(id -u)" -ne 0 ]; then
+		as_root=(sudo --)
+		printf '\nInstalling %d image(s) needs root:\n' "$n"
+	fi
+	for ((i = 0; i < n; i++)); do
+		size=$(stat -c %s "$CACHE_DIR/${Q_TARGET[i]}")
+		free=$(free_bytes "${Q_DIR[i]}")
+		if [ "$free" -lt "$size" ]; then
+			report error "${Q_NAME[i]}" "not enough space in ${Q_DIR[i]}: needs $(((size + 1048575) / 1048576)) MiB, $((free / 1048576)) MiB free"
+			detail "remove the old image by hand and run again; the download stays in $CACHE_DIR"
+			continue
+		fi
+		if out=$("${as_root[@]}" sh -c "$ROOT_INSTALL" sh "${Q_DIR[i]}" "${Q_TARGET[i]}" \
+				"${Q_SHA[i]}" "${Q_GLOB[i]}" "$KEEP_OLD" "$CACHE_DIR/${Q_TARGET[i]}" 2>&1); then
+			report update "${Q_NAME[i]}" "installed ${Q_TARGET[i]} in ${Q_DIR[i]}"
+			while IFS= read -r line; do [ -z "$line" ] || detail "$line"; done <<<"$out"
+			rm -f -- "${CACHE_DIR:?}/${Q_TARGET[i]}"
+		else
+			report error "${Q_NAME[i]}" "installing ${Q_TARGET[i]} failed: ${out##*$'\n'}"
+			detail "the verified download stays in $CACHE_DIR"
+		fi
+	done
+}
+
+if [ -z "$ONLY" ] || [ "$ONLY" = rescuezilla ]; then check_rescuezilla; fi
+if [ -z "$ONLY" ] || [ "$ONLY" = clonezilla ]; then check_clonezilla; fi
+if [ -z "$ONLY" ] || [ "$ONLY" = supergrub2 ]; then check_supergrub2; fi
+
+install_queue
+
+[ "$ERRORS" -eq 0 ] && { [ "$CHECK_ONLY" -eq 0 ] || [ "$NEWER" -eq 0 ]; }

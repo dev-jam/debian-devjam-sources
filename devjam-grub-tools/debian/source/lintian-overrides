@@ -1,3 +1,0 @@
-# The Super Grub2 Disk images (boot/tools) are shipped as released and
-# booted from the GRUB menu (55_supergrub2disk); they are not built here.
-devjam-grub-tools source: source-contains-prebuilt-windows-binary [boot/tools/efi/supergrub2-classic-2.06s4-x86_64_efi-STANDALONE.EFI]
