@@ -20,9 +20,7 @@
 
 set -euo pipefail
 
-ISO_DIR=/boot/iso
-SG2D_BIOS_DIR=/boot/tools/bios
-SG2D_EFI_DIR=/boot/tools/efi
+ROOT=""
 
 RESCUEZILLA_REPO=rescuezilla/rescuezilla
 CLONEZILLA_NCHC=https://free.nchc.org.tw/clonezilla-live/stable
@@ -33,7 +31,7 @@ CHECK_ONLY=0
 KEEP_OLD=0
 PAUSE=0
 RZ_FLAVOR=""
-ONLY=""
+ONLY=" "
 
 CURL=(curl --fail --location --proto '=https' --connect-timeout 20)
 
@@ -51,20 +49,26 @@ Check Rescuezilla, Clonezilla live and Super Grub2 Disk for a newer
 release, download it, verify its SHA-256, install it and remove the old
 image. Missing images are installed as well.
 
-  $ISO_DIR          Rescuezilla and Clonezilla live ISO
-  $SG2D_BIOS_DIR  Super Grub2 Disk multiarch CD image (BIOS)
-  $SG2D_EFI_DIR   Super Grub2 Disk x86_64 EFI image
+  <root>/boot/iso         Rescuezilla and Clonezilla live ISO
+  <root>/boot/tools/bios  Super Grub2 Disk multiarch CD image (BIOS)
+  <root>/boot/tools/efi   Super Grub2 Disk x86_64 EFI image
+
+The root is / unless --root says otherwise, for example the binary/
+directory of a live-build or the includes.binary folder of a recipe.
 
 Downloads run as the calling user and go to
 \${XDG_CACHE_HOME:-~/.cache}/update-rescue-images first. Only the
-installation into /boot runs as root, with sudo when needed. A verified
-download that could not be installed is used again by the next run.
+installation runs as root, and only when the target directory is not
+writable (sudo). A verified download that could not be installed is used
+again by the next run.
 
 Options:
   -c, --check             only report, download and install nothing
   -k, --keep-old          keep the old images next to the new ones
-  -o, --only NAME         only handle NAME: rescuezilla, clonezilla or
-                          supergrub2
+  -o, --only NAME[,NAME]  only handle these: rescuezilla, clonezilla,
+                          supergrub2 (may be repeated)
+  -r, --root DIR          install under DIR instead of / (DIR/boot/iso,
+                          DIR/boot/tools/...)
   -f, --flavor FLAVOR     Rescuezilla Ubuntu base (noble, questing,
                           resolute, ...) instead of the default ISO of the
                           release; without it only the version is
@@ -87,7 +91,8 @@ while [ $# -gt 0 ]; do
 		-c|--check) CHECK_ONLY=1 ;;
 		-k|--keep-old) KEEP_OLD=1 ;;
 		-p|--pause) PAUSE=1 ;;
-		-o|--only) [ $# -ge 2 ] || die "$1 needs an argument"; ONLY=$2; shift ;;
+		-o|--only) [ $# -ge 2 ] || die "$1 needs an argument"; ONLY="$ONLY${2//,/ } "; shift ;;
+		-r|--root) [ $# -ge 2 ] || die "$1 needs an argument"; ROOT=$2; shift ;;
 		-f|--flavor) [ $# -ge 2 ] || die "$1 needs an argument"; RZ_FLAVOR=$2; shift ;;
 		-h|--help) usage; exit 0 ;;
 		*) printf 'Unknown option: %s\n\n' "$1" >&2; usage >&2; exit 1 ;;
@@ -107,10 +112,23 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT TERM
 
-case "$ONLY" in
-	""|rescuezilla|clonezilla|supergrub2) ;;
-	*) die "unknown name for --only: $ONLY" ;;
-esac
+for n in $ONLY; do
+	case "$n" in
+		rescuezilla|clonezilla|supergrub2) ;;
+		*) die "unknown name for --only: $n" ;;
+	esac
+done
+[ "$ONLY" != " " ] || ONLY=" rescuezilla clonezilla supergrub2 "
+wanted() { case "$ONLY" in *" $1 "*) return 0 ;; esac; return 1; }
+
+if [ -n "$ROOT" ]; then
+	[ -d "$ROOT" ] || die "--root $ROOT is not a directory"
+	ROOT=$(cd "$ROOT" && pwd -P)
+	[ "$ROOT" != / ] || ROOT=""
+fi
+ISO_DIR=$ROOT/boot/iso
+SG2D_BIOS_DIR=$ROOT/boot/tools/bios
+SG2D_EFI_DIR=$ROOT/boot/tools/efi
 
 for cmd in curl jq sha256sum flock; do
 	command -v "$cmd" >/dev/null 2>&1 || die "$cmd is not installed"
@@ -441,9 +459,7 @@ check_supergrub2() {
 
 # Free bytes in dir, or in its nearest existing parent.
 free_bytes() {	# dir
-	local d=$1
-	while [ ! -d "$d" ]; do d=$(dirname "$d"); done
-	df --output=avail -B1 "$d" | tail -n 1 | tr -d ' '
+	df --output=avail -B1 "$(existing_dir "$1")" | tail -n 1 | tr -d ' '
 }
 
 # Phase 2, as root: copy into place under a temporary name, check the
@@ -466,12 +482,21 @@ for f in "$dir"/$glob; do
 done
 '
 
+# Nearest existing directory of a path.
+existing_dir() {	# dir
+	local d=$1
+	while [ ! -d "$d" ]; do d=$(dirname "$d"); done
+	printf '%s' "$d"
+}
+
 install_queue() {
 	local i n=${#Q_TARGET[@]} size free out line as_root=()
 	[ "$n" -gt 0 ] || return 0
 	if [ "$(id -u)" -ne 0 ]; then
-		as_root=(sudo --)
-		printf '\nInstalling %d image(s) needs root:\n' "$n"
+		for ((i = 0; i < n; i++)); do
+			[ -w "$(existing_dir "${Q_DIR[i]}")" ] || as_root=(sudo --)
+		done
+		[ ${#as_root[@]} -eq 0 ] || printf '\nInstalling %d image(s) needs root:\n' "$n"
 	fi
 	for ((i = 0; i < n; i++)); do
 		size=$(stat -c %s "$CACHE_DIR/${Q_TARGET[i]}")
@@ -493,9 +518,9 @@ install_queue() {
 	done
 }
 
-if [ -z "$ONLY" ] || [ "$ONLY" = rescuezilla ]; then check_rescuezilla; fi
-if [ -z "$ONLY" ] || [ "$ONLY" = clonezilla ]; then check_clonezilla; fi
-if [ -z "$ONLY" ] || [ "$ONLY" = supergrub2 ]; then check_supergrub2; fi
+if wanted rescuezilla; then check_rescuezilla; fi
+if wanted clonezilla; then check_clonezilla; fi
+if wanted supergrub2; then check_supergrub2; fi
 
 install_queue
 
