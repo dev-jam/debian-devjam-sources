@@ -1,3 +1,16 @@
+devjam-grub-tools (1.33.0) unstable; urgency=medium
+
+  * update-rescue-images: Rescuezilla is compared by version only, and a
+    new version is fetched as the default ISO of the release, the one
+    its notes name as the download (2.6.2: resolute; not always the
+    newest base, 2.6.1 had plucky but oracular as default), instead of
+    the Ubuntu base of the installed ISO. That stopped with an error
+    when the installed base (impish) was no longer in the release. When
+    the notes name no ISO, the newest base is taken, with a note.
+    --flavor still picks a base; then the exact file must be there.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 09 Dec 2026 19:45:00 +0100
+
 devjam-grub-tools (1.32.0) unstable; urgency=medium
 
   * New command update-rescue-images (/usr/sbin) with a desktop entry

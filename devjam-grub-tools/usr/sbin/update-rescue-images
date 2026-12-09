@@ -66,8 +66,9 @@ Options:
   -o, --only NAME         only handle NAME: rescuezilla, clonezilla or
                           supergrub2
   -f, --flavor FLAVOR     Rescuezilla Ubuntu base (noble, questing,
-                          resolute, ...); default: the one of the
-                          installed ISO, else the newest in the release
+                          resolute, ...) instead of the default ISO of the
+                          release; without it only the version is
+                          compared
   -p, --pause             wait for Enter before exiting (desktop entry)
   -h, --help              show this help
 
@@ -289,17 +290,52 @@ check_rescuezilla() {
 	flavors=$(jq -r --arg v "$ver" '.assets[].name
 		| select(startswith("rescuezilla-\($v)-64bit.") and endswith(".iso"))
 		| ltrimstr("rescuezilla-\($v)-64bit.") | rtrimstr(".iso")' <<<"$json" | sort)
-	flavor=$RZ_FLAVOR
-	[ -n "$flavor" ] || flavor=$(sed -nE 's/^rescuezilla-.*-64bit\.([a-z]+)\.iso$/\1/p' <<<"$old" | tail -n 1)
-	[ -n "$flavor" ] || flavor=$(tail -n 1 <<<"$flavors")
-	if ! grep -qxF -- "$flavor" <<<"$flavors"; then
-		report error "$name" "release $tag has no $flavor ISO (has: $(paste -sd' ' <<<"$flavors")); use --flavor"
-		return
+	# Which ISO: --flavor when given, else the default ISO of the release,
+	# which its notes name as the download (2.6.2: "Download:
+	# rescuezilla-2.6.2-64bit.resolute.iso"). That is not always the newest
+	# base (2.6.1 also had plucky, its default was oracular). When the notes
+	# name none, take the newest base: codenames sort alphabetically within
+	# a naming cycle (the current one runs from artful, 17.10).
+	local default installed_ver note=""
+	# A mention on a "Download" line first, then any other mention.
+	default=$(jq -r '.body // ""' <<<"$json" | tr -d '\r' \
+		| awk 'tolower($0) ~ /download/ { print; next } { rest = rest $0 "\n" } END { printf "%s", rest }' \
+		| grep -oE "rescuezilla-${ver//./\\.}-64bit\.[a-z]+\.iso" \
+		| sed -E 's/.*-64bit\.([a-z]+)\.iso$/\1/' \
+		| grep -xF -f <(printf '%s\n' "$flavors") | head -n 1 || true)
+	if [ -z "$default" ]; then
+		default=$(tail -n 1 <<<"$flavors")
+		[ -n "$default" ] || { report error "$name" "release $tag has no 64-bit ISO"; return; }
+		note="the notes of release $tag name no ISO; took the newest base, $default"
 	fi
-
+	if [ -n "$RZ_FLAVOR" ]; then
+		flavor=$RZ_FLAVOR
+		if ! grep -qxF -- "$flavor" <<<"$flavors"; then
+			report error "$name" "release $tag has no $flavor ISO (has: $(paste -sd' ' <<<"$flavors"))"
+			return
+		fi
+	else
+		flavor=$default
+	fi
 	target="rescuezilla-$ver-64bit.$flavor.iso"
 	prune_cache "$glob" "$target"
-	needs_update "$name" "$target" "$old" || return 0
+
+	# Without --flavor only the version counts: an installed ISO of the
+	# newest version is up to date whatever its base.
+	if [ -z "$RZ_FLAVOR" ]; then
+		installed_ver=$(sed -nE 's/^rescuezilla-(.*)-64bit\.[a-z]+\.iso$/\1/p' <<<"$old" | sort -V | tail -n 1)
+		if [ -n "$installed_ver" ] && [ "$installed_ver" = "$ver" ]; then
+			report ok "$name" "$(grep -E "^rescuezilla-${ver//./\\.}-64bit\." <<<"$old" | tail -n 1)"
+			return 0
+		fi
+		if ! needs_update "$name" "$target" "$old"; then
+			[ -z "$note" ] || detail "$note"
+			return 0
+		fi
+		[ -z "$note" ] || detail "$note"
+	else
+		needs_update "$name" "$target" "$old" || return 0
+	fi
 
 	url=$(jq -r --arg n "$target" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$json")
 	api_url=$(jq -r --arg n "$target" '.assets[] | select(.name == $n) | .url' <<<"$json")
