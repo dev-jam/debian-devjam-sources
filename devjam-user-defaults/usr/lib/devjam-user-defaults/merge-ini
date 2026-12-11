@@ -1,0 +1,116 @@
+#!/usr/bin/python3
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Set the keys of an INI file of defaults in a user's INI file.
+
+Usage: merge-ini DEFAULTS FILE
+
+Prints FILE with every key of DEFAULTS set to its value there; all other
+lines of FILE (other keys, groups, comments, order, blank lines) stay as
+they are. A key that FILE lacks is added at the end of its group, a group
+that FILE lacks at the end of the file. FILE itself is not changed.
+
+Line-based on purpose: QSettings INI files (SMPlayer) have keys such as
+"toolbar1\\2" and values with escapes that configparser would rewrite.
+A line "key=value" belongs to the last "[group]" line before it; keys
+before the first group belong to the group "".
+"""
+
+import sys
+
+
+def parse_defaults(path):
+    groups = {}
+    order = []
+    group = ""
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\n")
+            stripped = line.strip()
+            if not stripped or stripped[0] in ";#":
+                continue
+            if stripped.startswith("[") and stripped.endswith("]"):
+                group = stripped[1:-1]
+                continue
+            if "=" not in line:
+                continue
+            key = line.split("=", 1)[0].strip()
+            if group not in groups:
+                groups[group] = {}
+                order.append(group)
+            groups[group][key] = line.strip()
+    return order, groups
+
+
+def merge(defaults_path, file_path):
+    order, groups = parse_defaults(defaults_path)
+    pending = {g: dict(keys) for g, keys in groups.items()}
+
+    with open(file_path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    trailing_newline = lines and lines[-1] == ""
+    if trailing_newline:
+        lines = lines[:-1]
+
+    out = []
+    group = ""
+
+    def flush(g):
+        # Add the keys of group g that were not in the file, before the
+        # blank lines that end the group.
+        keys = pending.get(g)
+        if not keys:
+            return
+        blanks = []
+        while out and out[-1].strip() == "":
+            blanks.append(out.pop())
+        out.extend(keys.values())
+        out.extend(blanks)
+        keys.clear()
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            flush(group)
+            group = stripped[1:-1]
+            out.append(line)
+            continue
+        if "=" in line and stripped and stripped[0] not in ";#":
+            key = line.split("=", 1)[0].strip()
+            keys = pending.get(group)
+            if keys and key in keys:
+                out.append(keys.pop(key))
+                continue
+        out.append(line)
+    flush(group)
+
+    for g in order:
+        keys = pending.get(g)
+        if not keys:
+            continue
+        if out and out[-1].strip() != "":
+            out.append("")
+        if g:
+            out.append("[" + g + "]")
+        out.extend(keys.values())
+        keys.clear()
+
+    text = "\n".join(out)
+    if trailing_newline or not lines:
+        text += "\n"
+    return text
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    if len(argv) != 3:
+        print("Usage: merge-ini DEFAULTS FILE", file=sys.stderr)
+        return 2
+    sys.stdout.write(merge(argv[1], argv[2]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

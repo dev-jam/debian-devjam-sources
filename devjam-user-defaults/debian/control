@@ -9,7 +9,7 @@ Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-us
 
 Package: devjam-user-defaults
 Architecture: all
-Depends: ${misc:Depends}
+Depends: ${misc:Depends}, python3
 Recommends: kdialog | zenity
 Suggests: devjam-conky-system-monitor, smplayer, smplayer-themes
 Description: Per-user default settings by devjam, with a reset command
@@ -19,7 +19,10 @@ Description: Per-user default settings by devjam, with a reset command
  .
   - with --reset (also in the menu as "Reset to devjam defaults"), files
     that differ from the defaults are replaced; the old files are moved
-    to ~/.local/state/devjam/user-defaults/backup/ first
+    to ~/.local/state/devjam/user-defaults/backup/<date-time>/ first.
+    Files that the application writes back with all its settings
+    (SMPlayer's smplayer.ini) are not replaced: only the keys of the
+    defaults are set in them, the other settings stay
   - with --missing, only files that do not exist yet are copied (for a
     login autostart entry, run once per user with devjam-run-once)
  .
@@ -34,4 +37,5 @@ Description: Per-user default settings by devjam, with a reset command
  Other packages add their own sets, such as devjam-plasma-defaults
  (Konsole and Dolphin). A set can have a reset step,
  /usr/lib/devjam-user-defaults/reset.d/<set>, for settings that are not
- plain files (devjam-plasma-defaults: the Plasma panel layout).
+ plain files (devjam-plasma-defaults: the Plasma panel layout). A reset
+ step only runs when the user says yes to it, or with --steps.

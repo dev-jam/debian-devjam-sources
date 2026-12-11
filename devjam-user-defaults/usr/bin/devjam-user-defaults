@@ -17,17 +17,26 @@
 # A set that contains a symlink to a missing target (a set for an
 # application that is not installed) is skipped.
 #
+# Files listed in /usr/share/devjam/user-defaults/<set>.merge (one path
+# below $HOME per line) are INI files that the application writes back
+# with all its settings. --reset does not replace them but only sets the
+# keys of the default file in them, keeping all other settings
+# (/usr/lib/devjam-user-defaults/merge-ini).
+#
 # After --reset of a set, an executable /usr/lib/devjam-user-defaults/
-# reset.d/<set> runs, if there is one, for settings that are not plain
-# files (devjam-plasma-defaults: the Plasma panel layout). It gets the
-# backup directory of this run in DEVJAM_USER_DEFAULTS_BACKUP and prints
-# one line per change.
+# reset.d/<set> can run, for settings that are not plain files
+# (devjam-plasma-defaults: the Plasma panel layout). Because such a step
+# can undo a lot of a user's own work, it runs only when asked: --steps,
+# or a yes to the question that --confirm or a terminal asks. The step
+# describes itself with "--describe", gets the backup directory of the run
+# in DEVJAM_USER_DEFAULTS_BACKUP and prints one line per change.
 
 set -euo pipefail
 
 prog="${0##*/}"
 defaults_dir="${DEVJAM_USER_DEFAULTS_DIR:-/usr/share/devjam/user-defaults}"
 hooks_dir="${DEVJAM_USER_DEFAULTS_HOOKS:-/usr/lib/devjam-user-defaults/reset.d}"
+merge_ini="${DEVJAM_USER_DEFAULTS_MERGE_INI:-/usr/lib/devjam-user-defaults/merge-ini}"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/devjam/user-defaults"
 
 usage() {
@@ -40,15 +49,21 @@ directory. Sets are in $defaults_dir.
   --reset      replace files that differ from the defaults (default);
                the old files are moved to
                $state_dir/backup/<date-time>/;
-               then run the reset step of a set, if it has one
-               ($hooks_dir/<set>)
+               for the files a set lists in <set>.merge, only the keys
+               of the defaults are set, other settings stay
   --missing    only copy files that do not exist yet
-  --confirm    ask in a dialog before replacing files, and show the
+  --steps      also run the reset step of a set, if it has one
+               ($hooks_dir/<set>), without asking
+  --no-steps   never run reset steps
+  --confirm    ask in a dialog before changing anything, and show the
                result in one (kdialog or zenity; a terminal prompt
                otherwise)
   --list       list the sets and their files, change nothing
   -q, --quiet  print only errors
   -h, --help   show this help
+
+Without --steps or --no-steps, --reset asks before each reset step when
+it can (with --confirm, or in a terminal), and skips the step otherwise.
 
 Close the applications of a set first: many write their settings back
 when they quit, over the defaults.
@@ -59,12 +74,15 @@ mode=reset
 confirm=0
 list=0
 quiet=0
+steps=ask
 sets=()
 
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--reset) mode=reset ;;
 		--missing) mode=missing ;;
+		--steps) steps=yes ;;
+		--no-steps) steps=no ;;
 		--confirm) confirm=1 ;;
 		--list) list=1 ;;
 		-q|--quiet) quiet=1 ;;
@@ -111,6 +129,22 @@ broken_link() {
 	(cd "$defaults_dir/$1" && find -L . -type l -print -quit)
 }
 
+# Is ~/<rel> of set $1 merged rather than replaced?
+is_merged() {
+	local list="$defaults_dir/$1.merge"
+	[ -f "$list" ] && grep -qxF -- "$2" <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$list")
+}
+
+has_step() {
+	[ -x "$hooks_dir/$1" ]
+}
+
+describe_step() {
+	local text
+	text="$("$hooks_dir/$1" --describe 2>/dev/null | head -n 1)" || true
+	printf '%s\n' "${text:-the extra settings of $1}"
+}
+
 if [ "$list" -eq 1 ]; then
 	for set in "${sets[@]}"; do
 		broken="$(broken_link "$set")"
@@ -120,32 +154,46 @@ if [ "$list" -eq 1 ]; then
 		fi
 		printf '%s\n' "$set"
 		while IFS= read -r -d '' rel; do
-			printf '  ~/%s\n' "${rel#./}"
+			rel="${rel#./}"
+			if is_merged "$set" "$rel"; then
+				printf '  ~/%s (reset sets only its keys)\n' "$rel"
+			else
+				printf '  ~/%s\n' "$rel"
+			fi
 		done < <(set_files "$set")
-		if [ -x "$hooks_dir/$set" ]; then
-			printf '  reset step: %s\n' "$hooks_dir/$set"
+		if has_step "$set"; then
+			printf '  reset step (asks first): %s\n' "$(describe_step "$set")"
 		fi
 	done
 	exit 0
 fi
 
+have_dialog() {
+	command -v kdialog >/dev/null 2>&1 || command -v zenity >/dev/null 2>&1
+}
+
+# ask TEXT [yesno]: 0 = yes/continue. "yesno" asks a yes/no question
+# instead of continue/cancel.
 ask() {
-	local text="$1"
-	if command -v kdialog >/dev/null 2>&1; then
-		kdialog --title "Reset to defaults" --warningcontinuecancel "$text"
-	elif command -v zenity >/dev/null 2>&1; then
+	local text="$1" kind="${2:-continue}"
+	if [ "$confirm" -eq 1 ] && command -v kdialog >/dev/null 2>&1; then
+		if [ "$kind" = yesno ]; then
+			kdialog --title "Reset to defaults" --yesno "$text"
+		else
+			kdialog --title "Reset to defaults" --warningcontinuecancel "$text"
+		fi
+	elif [ "$confirm" -eq 1 ] && command -v zenity >/dev/null 2>&1; then
 		zenity --question --title="Reset to defaults" --no-wrap --text="$text"
 	elif [ -t 0 ]; then
 		local answer
-		printf '%s\n\nContinue? [y/N] ' "$text"
+		printf '%s\n\n%s [y/N] ' "$text" "$([ "$kind" = yesno ] && echo "Yes?" || echo "Continue?")"
 		read -r answer
 		case "$answer" in
 			y|Y|yes|YES) return 0 ;;
 			*) return 1 ;;
 		esac
 	else
-		echo "$prog: --confirm needs kdialog, zenity or a terminal" >&2
-		exit 1
+		return 2
 	fi
 }
 
@@ -161,37 +209,66 @@ tell() {
 }
 
 if [ "$confirm" -eq 1 ] && [ "$mode" = reset ]; then
-	steps=""
-	for set in "${sets[@]}"; do
-		if [ -x "$hooks_dir/$set" ]; then
-			steps="$steps $set"
-		fi
-	done
-	if [ -n "$steps" ]; then
-		steps="
-Sets with a reset step of their own (such as the Plasma panel layout):$steps."
+	if ! have_dialog && [ ! -t 0 ]; then
+		echo "$prog: --confirm needs kdialog, zenity or a terminal" >&2
+		exit 1
 	fi
 	ask "Reset the settings of: ${sets[*]}
 
-Files that differ from the defaults are replaced. The old files are moved to
-$state_dir/backup/$steps
+Files that differ from the defaults are replaced (for some, such as
+SMPlayer's, only the settings of the defaults). The old files go to
+$state_dir/backup/
 
 Close these applications first: they may write their settings back when
 they quit." || exit 0
 fi
 
+# Decide per set whether its reset step runs; ask before changing anything.
+declare -A run_step=()
+skipped_steps=()
+if [ "$mode" = reset ]; then
+	for set in "${sets[@]}"; do
+		has_step "$set" || continue
+		[ -z "$(broken_link "$set")" ] || continue
+		case "$steps" in
+			yes) run_step[$set]=1 ;;
+			no) ;;
+			ask)
+				rc=0
+				ask "Also reset $(describe_step "$set")?
+
+A copy of the current one goes to the backup." yesno || rc=$?
+				if [ "$rc" -eq 0 ]; then
+					run_step[$set]=1
+				elif [ "$rc" -eq 2 ]; then
+					skipped_steps+=("$set")
+				fi
+				;;
+		esac
+	done
+fi
+
 backup=""
 copied=0
 replaced=0
+merged=0
 unchanged=0
 kept=0
 skipped=()
 report=()
 
+# Create a new backup directory for this run: <date-time>, with -2, -3...
+# when a run in the same second already made one.
 new_backup() {
-	if [ -z "$backup" ]; then
-		backup="$state_dir/backup/$(date '+%Y%m%d-%H%M%S')"
-	fi
+	[ -z "$backup" ] || return 0
+	local base n=2
+	base="$state_dir/backup/$(date '+%Y%m%d-%H%M%S')"
+	backup="$base"
+	while [ -e "$backup" ]; do
+		backup="$base-$n"
+		n=$((n + 1))
+	done
+	mkdir -p "$backup"
 }
 
 copy_file() {
@@ -199,6 +276,9 @@ copy_file() {
 	mkdir -p "$(dirname "$dst")"
 	cp -L "$src" "$dst"
 }
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
 
 for set in "${sets[@]}"; do
 	broken="$(broken_link "$set")"
@@ -224,6 +304,18 @@ for set in "${sets[@]}"; do
 			unchanged=$((unchanged + 1))
 		elif [ "$mode" = missing ]; then
 			kept=$((kept + 1))
+		elif is_merged "$set" "$rel"; then
+			"$merge_ini" "$src" "$dst" > "$tmp"
+			if cmp -s "$tmp" "$dst"; then
+				unchanged=$((unchanged + 1))
+			else
+				new_backup
+				mkdir -p "$(dirname "$backup/$rel")"
+				cp -p "$dst" "$backup/$rel"
+				cat "$tmp" > "$dst"
+				merged=$((merged + 1))
+				report+=("merged   ~/$rel")
+			fi
 		else
 			new_backup
 			mkdir -p "$(dirname "$backup/$rel")"
@@ -233,9 +325,8 @@ for set in "${sets[@]}"; do
 			report+=("replaced ~/$rel")
 		fi
 	done < <(set_files "$set")
-	if [ "$mode" = reset ] && [ -x "$hooks_dir/$set" ]; then
+	if [ "$mode" = reset ] && [ -n "${run_step[$set]:-}" ]; then
 		new_backup
-		mkdir -p "$backup"
 		while IFS= read -r line; do
 			report+=("$set: $line")
 		done < <(DEVJAM_USER_DEFAULTS_BACKUP="$backup" "$hooks_dir/$set" || echo "reset step failed")
@@ -246,12 +337,15 @@ for line in "${report[@]+"${report[@]}"}"; do
 	say "$line"
 done
 
-summary="$copied copied, $replaced replaced, $unchanged unchanged"
+summary="$copied copied, $replaced replaced, $merged merged, $unchanged unchanged"
 if [ "$kept" -gt 0 ]; then
 	summary="$summary, $kept kept"
 fi
 if [ "${#skipped[@]}" -gt 0 ]; then
 	summary="$summary; skipped: ${skipped[*]}"
+fi
+if [ "${#skipped_steps[@]}" -gt 0 ]; then
+	summary="$summary; reset steps not run (use --steps): ${skipped_steps[*]}"
 fi
 if [ -n "$backup" ]; then
 	summary="$summary

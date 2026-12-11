@@ -1,0 +1,4 @@
+# Files below $HOME that devjam-user-defaults --reset merges (sets only the
+# keys of the default file) instead of replacing. SMPlayer writes all its
+# settings to smplayer.ini, so replacing it would reset all of them.
+.config/smplayer/smplayer.ini
