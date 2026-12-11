@@ -1,3 +1,26 @@
+devjam-plasma-defaults (1.5.0) unstable; urgency=medium
+
+  * New global theme devjam Breeze (Look-and-Feel package
+    nl.bobrosbag.devjam.desktop), set as LookAndFeelPackage in
+    /etc/xdg/kdeglobals. Plasma takes the default layout of a new user
+    from the global theme (ShellCorona::loadDefaultLayout); Debian's
+    org.debian.desktop (desktop-base) only loads Plasma's default panel.
+    The Debian Live image put the devjam layout in /etc/skel instead.
+  * Its layout script loads Plasma's default panel template, which sizes
+    the panel for the screen, then sets the task manager launchers of the
+    lab and the CLS wallpaper; the panel equals the one in the image.
+  * Its defaults are Debian's (Breeze Twilight: Breeze, BreezeLight,
+    Plasma style breeze-dark) without the wallpaper, so the appearance
+    does not change. Missing files fall back to Breeze. Debian Breeze
+    stays available and unchanged.
+  * Reset step for devjam-user-defaults (needs >= 1.1.0):
+    /usr/lib/devjam-user-defaults/reset.d/plasma copies the current layout
+    to the backup and reloads the devjam layout through D-Bus
+    (loadLookAndFeelDefaultLayout, layout only), or removes the layout
+    file for the next login when Plasma is not running.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 16:40:00 +0100
+
 devjam-plasma-defaults (1.4.0) unstable; urgency=medium
 
   * New set "plasma" of devjam-user-defaults in
