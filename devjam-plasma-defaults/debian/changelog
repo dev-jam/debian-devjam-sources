@@ -1,3 +1,20 @@
+devjam-plasma-defaults (1.4.0) unstable; urgency=medium
+
+  * New set "plasma" of devjam-user-defaults in
+    /usr/share/devjam/user-defaults/plasma: the Konsole profile
+    Default.profile, Dolphin's global view properties and dolphinui.rc,
+    which the Debian Live image put in /etc/skel. Through
+    devjam-user-defaults (new Depends) existing users get them as well,
+    with a backup of their own files.
+  * Not system-wide on purpose: Konsole finds profiles in
+    /usr/share/konsole, but cannot edit a profile the user cannot write
+    ("Edit Current Profile" becomes "Create New Profile"); Dolphin reads
+    its view properties only from ~/.local/share; a dolphinui.rc in
+    /usr/share only wins while its version is higher than the one built
+    into Dolphin, while KXmlGui merges a user's toolbars into a newer one.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 16:00:00 +0100
+
 devjam-plasma-defaults (1.3.0) unstable; urgency=medium
 
   * plasma-restart.desktop: a Comment, so the menu shows what the entry
