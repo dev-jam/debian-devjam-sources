@@ -67,9 +67,10 @@ the packages ship them, and the commands below change them for you.
    GRUB_EXPERIMENT_MODE_DEFAULT=""                   # extra kernel parameters
    ```
 
-   Then run `sudo update-grub`. Lines starting with `Experiment mode:` in its
-   output are warnings about the presets. Its line `Adding experiment mode
-   entries:` names the preset at the top level.
+   Then run `sudo update-grub`. Its output lists the presets under
+   `Adding boot menu entries for experiment mode`, the one at the top level
+   first; lines starting with `Experiment mode:` are warnings. While the
+   entries are switched off it says `Experiment mode entries are off`.
 
 4. **Make sure rtirq has IRQ threads.** rtirq only works with a PREEMPT_RT
    kernel or the kernel parameter `threadirqs`. Without them it does

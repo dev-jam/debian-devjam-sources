@@ -73,7 +73,10 @@ for f in /etc/default/grub /etc/default/grub.d/*.cfg; do
 done
 set -u
 
-[ "$ENABLE_EXPERIMENT_MODE" = true ] || exit 0
+if [ "$ENABLE_EXPERIMENT_MODE" != true ]; then
+    echo "Experiment mode entries are off (ENABLE_EXPERIMENT_MODE in /etc/default/grub.d/experiment_mode_defaults.cfg)" >&2
+    exit 0
+fi
 
 if [ ! -f "$LINUX_SCRIPT" ]; then
     warn "$LINUX_SCRIPT not found, no entries added"
@@ -310,7 +313,10 @@ linux_entries() {
 }
 
 output=$(linux_entries "$DEFAULT_PRESET") || { warn "10_linux failed, no entries added"; exit 0; }
-grep -q '^menuentry ' <<< "$output" || exit 0     # no kernels
+if ! grep -q '^menuentry ' <<< "$output"; then
+    warn "no kernels found, no entries added"
+    exit 0
+fi
 
 # The lines 10_linux writes before its first entry (global settings such as
 # linux_gfx_mode, and on Ubuntu a function) are left out inside the submenu:
@@ -323,8 +329,21 @@ for preset in "${PRESETS[@]}"; do
     others+="$entries"$'\n'
 done
 
+# Summary in the style of update-grub: the top level entry first, then the
+# presets of the submenu. One entry per kernel in "Advanced options".
 smt=on; [ "$EXPERIMENT_MODE_NOSMT" = true ] && smt=off
-echo "Adding experiment mode entries: ${TITLE[$DEFAULT_PRESET]#Experiment mode, }, SMT $smt" >&2
+kernels=$(($(grep -c '^[[:space:]]*menuentry ' <<< "$output") - 1))
+if [ "$kernels" = 1 ]; then unit=kernel; else unit=kernels; fi
+{
+    echo "Adding boot menu entries for experiment mode (SMT $smt, $kernels $unit):"
+    echo "  top level:     ${TITLE[$DEFAULT_PRESET]#Experiment mode, }"
+    label="other presets:"
+    for preset in "${PRESETS[@]}"; do
+        [ "$preset" = "$DEFAULT_PRESET" ] && continue
+        printf '  %-14s %s\n' "$label" "${TITLE[$preset]#Experiment mode, }"
+        label=""
+    done
+} >&2
 echo "$output"
 if [ -n "$others" ]; then
     echo "submenu 'Experiment mode, other CPU presets' \$menuentry_id_option 'experiment-presets' {"
