@@ -1,3 +1,10 @@
+devjam-science-experiment-mode (1.10.0) unstable; urgency=medium
+
+  * update-grub lists the experiment mode presets (top level first, then
+    the submenu), and says when the entries are switched off.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 14:20:00 +0100
+
 devjam-science-experiment-mode (1.9.0) unstable; urgency=medium
 
   * Presets of whole cores, worked out by update-grub from the CPU
