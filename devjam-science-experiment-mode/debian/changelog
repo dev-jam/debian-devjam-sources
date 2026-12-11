@@ -1,3 +1,19 @@
+devjam-science-experiment-mode (1.9.0) unstable; urgency=medium
+
+  * Presets of whole cores, worked out by update-grub from the CPU
+    topology (EXPERIMENT_MODE_CORE_PRESETS, default "1 2 3 4", at most
+    half of the cores; DEFAULT_NR_ISO_CORES, default "auto"), instead of
+    fixed CPU lists that fit only siblings numbered next to each other.
+    DEFAULT_NR_ISO_CPU is no longer used.
+  * Experiment mode boots with nosmt (EXPERIMENT_MODE_NOSMT, default
+    true).
+  * auto-pin-audio-irq only pins to isolated CPUs that are online.
+  * check-isolation shows the SMT state and warns about half-isolated
+    cores.
+  * The conffile experiment_mode_defaults.cfg has the new settings.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 13:00:00 +0100
+
 devjam-science-experiment-mode (1.8.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
