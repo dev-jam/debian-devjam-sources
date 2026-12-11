@@ -14,6 +14,14 @@ Comment: Dolphin's dolphinui.rc with a changed main toolbar and shortcuts.
  Dolphin's REUSE.toml gives its .rc files as "KDE Contributors",
  GPL-2.0-or-later.
 
+Files: usr/share/plasma/look-and-feel/nl.bobrosbag.devjam.desktop/contents/defaults
+Copyright: Debian Qt/KDE Maintainers <debian-qt-kde@lists.debian.org>
+           KDE Visual Design Group <plasma-devel@kde.org>
+License: GPL-2.0-or-later
+Comment: The defaults of Debian's global theme org.debian.desktop
+ (desktop-base, "Breeze Twilight adapted to Debian", License GPLv2+ in its
+ metadata.json), without its [Wallpaper] group.
+
 License: GPL-2.0-or-later
  This program is free software; you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by

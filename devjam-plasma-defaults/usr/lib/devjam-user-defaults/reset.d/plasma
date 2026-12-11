@@ -1,0 +1,35 @@
+#!/bin/sh
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Reset step of the set "plasma" of devjam-user-defaults: reset the Plasma
+# panel and desktop layout to the one of the global theme devjam Breeze
+# (nl.bobrosbag.devjam.desktop). Only the layout: colours and other
+# appearance settings stay as they are.
+#
+# A copy of the current layout goes to $DEVJAM_USER_DEFAULTS_BACKUP. In a
+# running Plasma session plasmashell reloads the layout itself
+# (org.kde.PlasmaShell.loadLookAndFeelDefaultLayout); without one, the
+# layout file is removed, and Plasma creates the default layout at the next
+# login.
+
+lnf=nl.bobrosbag.devjam.desktop
+rc="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+
+if [ -f "$rc" ] && [ -n "${DEVJAM_USER_DEFAULTS_BACKUP:-}" ]; then
+	if ! { mkdir -p "$DEVJAM_USER_DEFAULTS_BACKUP/.config" &&
+		cp -p "$rc" "$DEVJAM_USER_DEFAULTS_BACKUP/.config/"; }; then
+		echo "panel layout not reset: no backup of $rc"
+		exit 1
+	fi
+fi
+
+if busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell \
+	loadLookAndFeelDefaultLayout s "$lnf" >/dev/null 2>&1; then
+	echo "panel layout reset"
+elif [ -f "$rc" ]; then
+	rm -f "$rc"
+	echo "panel layout reset at the next login (Plasma is not running)"
+else
+	echo "panel layout: nothing to reset"
+fi

@@ -1,4 +1,5 @@
 [KDE]
+LookAndFeelPackage=nl.bobrosbag.devjam.desktop
 ShowDeleteCommand=false
 SingleClick=true
 

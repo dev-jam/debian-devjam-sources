@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "mail@bobrosbag.nl",
+                "Name": "Bob Rosbag"
+            }
+        ],
+        "Category": "",
+        "Description": "Debian Breeze with the devjam panel and the CLS wallpaper",
+        "Id": "nl.bobrosbag.devjam.desktop",
+        "License": "GPL-3.0-or-later",
+        "Name": "devjam Breeze",
+        "Website": "https://github.com/dev-jam/debian-devjam-sources"
+    }
+}
