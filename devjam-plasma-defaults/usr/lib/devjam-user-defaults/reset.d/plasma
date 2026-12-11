@@ -7,11 +7,19 @@
 # (nl.bobrosbag.devjam.desktop). Only the layout: colours and other
 # appearance settings stay as they are.
 #
+# devjam-user-defaults asks before it runs this step; "--describe" prints
+# what it resets, for that question.
+#
 # A copy of the current layout goes to $DEVJAM_USER_DEFAULTS_BACKUP. In a
 # running Plasma session plasmashell reloads the layout itself
 # (org.kde.PlasmaShell.loadLookAndFeelDefaultLayout); without one, the
 # layout file is removed, and Plasma creates the default layout at the next
 # login.
+
+if [ "${1:-}" = --describe ]; then
+	echo "the Plasma panel and desktop layout (panels, widgets, task manager launchers, desktop wallpaper)"
+	exit 0
+fi
 
 lnf=nl.bobrosbag.devjam.desktop
 rc="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
