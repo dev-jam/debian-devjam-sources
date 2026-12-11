@@ -1,0 +1,18 @@
+#!/bin/sh
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Start Conky with the devjam configuration from an autostart entry.
+#
+# The configuration of devjam-conky-system-monitor is read from
+# ~/.config/conky, so copy it there first when it is missing (first login
+# of a new user, where the copy of the other defaults may still be
+# running). Without a configuration Conky would show its built-in one.
+
+command -v conky >/dev/null 2>&1 || exit 0
+
+devjam-user-defaults --missing --quiet conky || true
+
+[ -r "$HOME/.config/conky/conky.conf" ] || exit 0
+
+exec conky --daemonize --pause=1

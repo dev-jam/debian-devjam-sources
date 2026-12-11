@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Reset to devjam defaults
+GenericName=Reset settings
+Comment=Replace application settings with the devjam defaults; the old files are kept as a backup
+Exec=devjam-user-defaults --confirm
+Icon=edit-reset
+Terminal=false
+Categories=Settings;
+Keywords=reset;defaults;settings;konsole;dolphin;smplayer;conky;

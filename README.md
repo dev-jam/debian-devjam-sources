@@ -86,6 +86,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `devjam-kde-servicemenus` | KDE (Dolphin) service menus |
 | `devjam-plasma-defaults` | System-wide KDE Plasma defaults (Dolphin, lock screen, SDDM theme and X options) |
 | `devjam-thunar-actions` | Thunar custom actions |
+| `devjam-user-defaults` | Per-user defaults (SMPlayer, Conky, and sets of other packages) copied into the home directory, with a "Reset to devjam defaults" command that keeps a backup |
 | `devjam-wallpapers` | Desktop wallpapers |
 
 ### Science / lab setups

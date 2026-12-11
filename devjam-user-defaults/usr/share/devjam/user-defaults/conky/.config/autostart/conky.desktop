@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Conky
+GenericName=System monitor
+Comment=Show the devjam Conky system monitor on the desktop
+Exec=/usr/lib/devjam-user-defaults/start-conky
+Icon=conky-logomark-violet
+Categories=System;Monitor;
+Keywords=conky;monitor;system;cpu;
+StartupNotify=false
+Terminal=false

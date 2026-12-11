@@ -1,0 +1,231 @@
+#!/bin/bash
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Copy per-user default settings into the home directory.
+#
+# Some applications have no system-wide configuration (SMPlayer, Dolphin's
+# view properties) or keep it in a place that users cannot edit (Konsole
+# profiles in /usr/share). Their defaults are shipped as "sets" in
+# /usr/share/devjam/user-defaults/<set>/, laid out as they go below $HOME,
+# and copied by this command:
+#
+#   --reset    (default) replace files that differ from the defaults; the
+#              old files are moved to a backup directory first
+#   --missing  only copy files that do not exist yet (used at login)
+#
+# A set that contains a symlink to a missing target (a set for an
+# application that is not installed) is skipped.
+
+set -euo pipefail
+
+prog="${0##*/}"
+defaults_dir="${DEVJAM_USER_DEFAULTS_DIR:-/usr/share/devjam/user-defaults}"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/devjam/user-defaults"
+
+usage() {
+	cat <<EOF
+Usage: $prog [OPTION]... [SET]...
+
+Copy the default settings of SET (default: all sets) into your home
+directory. Sets are in $defaults_dir.
+
+  --reset      replace files that differ from the defaults (default);
+               the old files are moved to
+               $state_dir/backup/<date-time>/
+  --missing    only copy files that do not exist yet
+  --confirm    ask in a dialog before replacing files, and show the
+               result in one (kdialog or zenity; a terminal prompt
+               otherwise)
+  --list       list the sets and their files, change nothing
+  -q, --quiet  print only errors
+  -h, --help   show this help
+
+Close the applications of a set first: many write their settings back
+when they quit, over the defaults.
+EOF
+}
+
+mode=reset
+confirm=0
+list=0
+quiet=0
+sets=()
+
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--reset) mode=reset ;;
+		--missing) mode=missing ;;
+		--confirm) confirm=1 ;;
+		--list) list=1 ;;
+		-q|--quiet) quiet=1 ;;
+		-h|--help) usage; exit 0 ;;
+		--) shift; sets+=("$@"); break ;;
+		-*) echo "$prog: unknown option: $1" >&2; echo "Try '$prog --help'." >&2; exit 2 ;;
+		*) sets+=("$1") ;;
+	esac
+	shift
+done
+
+say() {
+	[ "$quiet" -eq 1 ] || printf '%s\n' "$*"
+}
+
+if [ ! -d "$defaults_dir" ]; then
+	echo "$prog: $defaults_dir not found" >&2
+	exit 1
+fi
+
+if [ "${#sets[@]}" -eq 0 ]; then
+	while IFS= read -r -d '' d; do
+		sets+=("${d##*/}")
+	done < <(find "$defaults_dir" -mindepth 1 -maxdepth 1 -type d -print0 | sort -z)
+fi
+
+for set in "${sets[@]}"; do
+	case "$set" in
+		*/*|.|..|'') echo "$prog: invalid set name: $set" >&2; exit 2 ;;
+	esac
+	if [ ! -d "$defaults_dir/$set" ]; then
+		echo "$prog: unknown set: $set (see '$prog --list')" >&2
+		exit 2
+	fi
+done
+
+# Files of a set, relative to the set directory, NUL-separated.
+set_files() {
+	(cd "$defaults_dir/$1" && find -L . -type f -print0 | sort -z)
+}
+
+# Print the first symlink of a set whose target is missing, if any.
+broken_link() {
+	(cd "$defaults_dir/$1" && find -L . -type l -print -quit)
+}
+
+if [ "$list" -eq 1 ]; then
+	for set in "${sets[@]}"; do
+		broken="$(broken_link "$set")"
+		if [ -n "$broken" ]; then
+			printf '%s (not available: %s points to a missing target)\n' "$set" "${broken#./}"
+			continue
+		fi
+		printf '%s\n' "$set"
+		while IFS= read -r -d '' rel; do
+			printf '  ~/%s\n' "${rel#./}"
+		done < <(set_files "$set")
+	done
+	exit 0
+fi
+
+ask() {
+	local text="$1"
+	if command -v kdialog >/dev/null 2>&1; then
+		kdialog --title "Reset to defaults" --warningcontinuecancel "$text"
+	elif command -v zenity >/dev/null 2>&1; then
+		zenity --question --title="Reset to defaults" --no-wrap --text="$text"
+	elif [ -t 0 ]; then
+		local answer
+		printf '%s\n\nContinue? [y/N] ' "$text"
+		read -r answer
+		case "$answer" in
+			y|Y|yes|YES) return 0 ;;
+			*) return 1 ;;
+		esac
+	else
+		echo "$prog: --confirm needs kdialog, zenity or a terminal" >&2
+		exit 1
+	fi
+}
+
+tell() {
+	local text="$1"
+	if command -v kdialog >/dev/null 2>&1; then
+		kdialog --title "Reset to defaults" --msgbox "$text"
+	elif command -v zenity >/dev/null 2>&1; then
+		zenity --info --title="Reset to defaults" --no-wrap --text="$text"
+	else
+		printf '%s\n' "$text"
+	fi
+}
+
+if [ "$confirm" -eq 1 ] && [ "$mode" = reset ]; then
+	ask "Reset the settings of: ${sets[*]}
+
+Files that differ from the defaults are replaced. The old files are moved to
+$state_dir/backup/
+
+Close these applications first: they may write their settings back when
+they quit." || exit 0
+fi
+
+backup=""
+copied=0
+replaced=0
+unchanged=0
+kept=0
+skipped=()
+report=()
+
+copy_file() {
+	local src="$1" dst="$2"
+	mkdir -p "$(dirname "$dst")"
+	cp -L "$src" "$dst"
+}
+
+for set in "${sets[@]}"; do
+	broken="$(broken_link "$set")"
+	if [ -n "$broken" ]; then
+		skipped+=("$set")
+		say "$set: skipped, ${broken#./} points to a missing target (application not installed?)"
+		continue
+	fi
+	while IFS= read -r -d '' rel; do
+		rel="${rel#./}"
+		src="$defaults_dir/$set/$rel"
+		dst="$HOME/$rel"
+		if [ -d "$dst" ] && [ ! -L "$dst" ]; then
+			echo "$prog: ~/$rel is a directory, not replaced" >&2
+			kept=$((kept + 1))
+			continue
+		fi
+		if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then
+			copy_file "$src" "$dst"
+			copied=$((copied + 1))
+			report+=("copied   ~/$rel")
+		elif cmp -s "$src" "$dst"; then
+			unchanged=$((unchanged + 1))
+		elif [ "$mode" = missing ]; then
+			kept=$((kept + 1))
+		else
+			if [ -z "$backup" ]; then
+				backup="$state_dir/backup/$(date '+%Y%m%d-%H%M%S')"
+			fi
+			mkdir -p "$(dirname "$backup/$rel")"
+			mv "$dst" "$backup/$rel"
+			copy_file "$src" "$dst"
+			replaced=$((replaced + 1))
+			report+=("replaced ~/$rel")
+		fi
+	done < <(set_files "$set")
+done
+
+for line in "${report[@]+"${report[@]}"}"; do
+	say "$line"
+done
+
+summary="$copied copied, $replaced replaced, $unchanged unchanged"
+if [ "$kept" -gt 0 ]; then
+	summary="$summary, $kept kept"
+fi
+if [ "${#skipped[@]}" -gt 0 ]; then
+	summary="$summary; skipped: ${skipped[*]}"
+fi
+if [ -n "$backup" ]; then
+	summary="$summary
+Old files: $backup"
+fi
+say "$summary"
+
+if [ "$confirm" -eq 1 ] && [ "$mode" = reset ]; then
+	tell "$summary"
+fi
