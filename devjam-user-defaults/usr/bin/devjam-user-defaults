@@ -16,11 +16,18 @@
 #
 # A set that contains a symlink to a missing target (a set for an
 # application that is not installed) is skipped.
+#
+# After --reset of a set, an executable /usr/lib/devjam-user-defaults/
+# reset.d/<set> runs, if there is one, for settings that are not plain
+# files (devjam-plasma-defaults: the Plasma panel layout). It gets the
+# backup directory of this run in DEVJAM_USER_DEFAULTS_BACKUP and prints
+# one line per change.
 
 set -euo pipefail
 
 prog="${0##*/}"
 defaults_dir="${DEVJAM_USER_DEFAULTS_DIR:-/usr/share/devjam/user-defaults}"
+hooks_dir="${DEVJAM_USER_DEFAULTS_HOOKS:-/usr/lib/devjam-user-defaults/reset.d}"
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/devjam/user-defaults"
 
 usage() {
@@ -32,7 +39,9 @@ directory. Sets are in $defaults_dir.
 
   --reset      replace files that differ from the defaults (default);
                the old files are moved to
-               $state_dir/backup/<date-time>/
+               $state_dir/backup/<date-time>/;
+               then run the reset step of a set, if it has one
+               ($hooks_dir/<set>)
   --missing    only copy files that do not exist yet
   --confirm    ask in a dialog before replacing files, and show the
                result in one (kdialog or zenity; a terminal prompt
@@ -113,6 +122,9 @@ if [ "$list" -eq 1 ]; then
 		while IFS= read -r -d '' rel; do
 			printf '  ~/%s\n' "${rel#./}"
 		done < <(set_files "$set")
+		if [ -x "$hooks_dir/$set" ]; then
+			printf '  reset step: %s\n' "$hooks_dir/$set"
+		fi
 	done
 	exit 0
 fi
@@ -149,10 +161,20 @@ tell() {
 }
 
 if [ "$confirm" -eq 1 ] && [ "$mode" = reset ]; then
+	steps=""
+	for set in "${sets[@]}"; do
+		if [ -x "$hooks_dir/$set" ]; then
+			steps="$steps $set"
+		fi
+	done
+	if [ -n "$steps" ]; then
+		steps="
+Sets with a reset step of their own (such as the Plasma panel layout):$steps."
+	fi
 	ask "Reset the settings of: ${sets[*]}
 
 Files that differ from the defaults are replaced. The old files are moved to
-$state_dir/backup/
+$state_dir/backup/$steps
 
 Close these applications first: they may write their settings back when
 they quit." || exit 0
@@ -165,6 +187,12 @@ unchanged=0
 kept=0
 skipped=()
 report=()
+
+new_backup() {
+	if [ -z "$backup" ]; then
+		backup="$state_dir/backup/$(date '+%Y%m%d-%H%M%S')"
+	fi
+}
 
 copy_file() {
 	local src="$1" dst="$2"
@@ -197,9 +225,7 @@ for set in "${sets[@]}"; do
 		elif [ "$mode" = missing ]; then
 			kept=$((kept + 1))
 		else
-			if [ -z "$backup" ]; then
-				backup="$state_dir/backup/$(date '+%Y%m%d-%H%M%S')"
-			fi
+			new_backup
 			mkdir -p "$(dirname "$backup/$rel")"
 			mv "$dst" "$backup/$rel"
 			copy_file "$src" "$dst"
@@ -207,6 +233,13 @@ for set in "${sets[@]}"; do
 			report+=("replaced ~/$rel")
 		fi
 	done < <(set_files "$set")
+	if [ "$mode" = reset ] && [ -x "$hooks_dir/$set" ]; then
+		new_backup
+		mkdir -p "$backup"
+		while IFS= read -r line; do
+			report+=("$set: $line")
+		done < <(DEVJAM_USER_DEFAULTS_BACKUP="$backup" "$hooks_dir/$set" || echo "reset step failed")
+	fi
 done
 
 for line in "${report[@]+"${report[@]}"}"; do

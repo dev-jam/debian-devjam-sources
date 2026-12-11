@@ -32,4 +32,6 @@ Description: Per-user default settings by devjam, with a reset command
     autostart entry; skipped when that package is not installed
  .
  Other packages add their own sets, such as devjam-plasma-defaults
- (Konsole and Dolphin).
+ (Konsole and Dolphin). A set can have a reset step,
+ /usr/lib/devjam-user-defaults/reset.d/<set>, for settings that are not
+ plain files (devjam-plasma-defaults: the Plasma panel layout).
