@@ -93,6 +93,30 @@ NOHZ_FULL=$(cat /sys/devices/system/cpu/nohz_full 2>/dev/null)
 declare -A IS_ISOLATED=()
 for cpu in $(expand_cpus "$ISOLATED"); do IS_ISOLATED[$cpu]=1; done
 
+smt_state() {  # on, off (nosmt or offline siblings) or not supported
+    local active
+    active=$(cat /sys/devices/system/cpu/smt/active 2>/dev/null)
+    case "$active" in
+        1) echo on ;;
+        0) echo "off ($(cat /sys/devices/system/cpu/smt/control 2>/dev/null || echo ?))" ;;
+        *) echo - ;;
+    esac
+}
+
+# Online isolated CPUs whose core has an online CPU that is not isolated:
+# "2/10 3/11".
+half_cores() {
+    local cpu sibling list="" f
+    for cpu in $(expand_cpus "$ISOLATED"); do
+        f=/sys/devices/system/cpu/cpu$cpu/topology/thread_siblings_list
+        [ -r "$f" ] || continue
+        for sibling in $(expand_cpus "$(cat "$f")"); do
+            [ -n "${IS_ISOLATED[$sibling]:-}" ] || list+=" $cpu/$sibling"
+        done
+    done
+    echo "${list# }"
+}
+
 param() {  # value of a kernel parameter, or "-"
     local value
     value=$(grep -oE " $1=[^ ]*" <<< "$CMDLINE" | tail -n 1)
@@ -176,13 +200,17 @@ settings() {
         threaded="yes (threadirqs)"
     fi
 
-    echo "${BOLD}Mode:${RESET} $mode    ${BOLD}Kernel:${RESET} $(uname -r)    ${BOLD}Threaded IRQs:${RESET} $threaded"
+    echo "${BOLD}Mode:${RESET} $mode    ${BOLD}Kernel:${RESET} $(uname -r)    ${BOLD}Threaded IRQs:${RESET} $threaded    ${BOLD}SMT:${RESET} $(smt_state)"
     echo "${BOLD}Isolated (isolcpus):${RESET} ${ISOLATED:--}    ${BOLD}nohz_full:${RESET} ${NOHZ_FULL:--}    ${BOLD}New IRQs on:${RESET} $(compress_cpus "$default_irq") (irqaffinity=$(param irqaffinity))"
     for unit in irqbalance rtirq auto-pin-audio experiment-mode-cpus; do
         printf '%s%s:%s %s  ' "$BOLD" "$unit" "$RESET" "$(unit_state "$unit.service")"
     done
     echo
 
+    if [ -n "$ISOLATED" ]; then
+        w=$(half_cores)
+        [ -z "$w" ] || warn+=("isolated CPUs share a core with CPUs that are not isolated ($w): SMT is on, see the README on presets")
+    fi
     if [ -n "$ISOLATED" ] && systemctl is-active --quiet irqbalance.service 2>/dev/null; then
         warn+=("irqbalance runs and moves pinned IRQs off the isolated CPUs")
     fi

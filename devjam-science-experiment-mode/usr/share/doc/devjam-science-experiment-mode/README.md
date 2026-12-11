@@ -51,32 +51,25 @@ the packages ship them, and the commands below change them for you.
    For the OpenSesame installed with apt, `devjam-science-opensesame-rt`
    instead of `devjam-science-opensesame-psychopy` (or both).
 
-2. **Check which CPUs share a core.** A preset should isolate whole cores:
-   an isolated CPU still shares its core with its SMT sibling.
-
-   ```bash
-   lscpu --extended    # CPU and CORE columns
-   cat /sys/devices/system/cpu/cpu*/topology/thread_siblings_list
-   ```
-
-   The default presets are `2,3`, `2-5` and `2-7`. They fit a CPU whose
-   siblings are numbered next to each other (core 1 = CPUs 2 and 3, and so
-   on). If your siblings are numbered differently, for example 2 and 10,
-   choose your own presets in step 3. CPU 0 cannot be isolated.
+2. **Nothing to look up about the CPU.** The presets isolate whole cores,
+   and `update-grub` works out which CPUs those are on this computer (see
+   [Presets](#presets)). Experiment mode boots with SMT (hyper-threading)
+   off.
 
 3. **Switch the entries on.** Edit
    `/etc/default/grub.d/experiment_mode_defaults.cfg`:
 
    ```sh
    ENABLE_EXPERIMENT_MODE="true"
-   DEFAULT_NR_ISO_CPU=6                              # preset at the top level
-   EXPERIMENT_MODE_CPU_PRESETS="2,3 2-5 2-7"         # optional, this is the default
+   DEFAULT_NR_ISO_CORES="auto"                       # preset at the top level
+   EXPERIMENT_MODE_NOSMT="true"                      # SMT off in experiment mode
+   EXPERIMENT_MODE_CORE_PRESETS="1 2 3 4"            # optional, this is the default
    GRUB_EXPERIMENT_MODE_DEFAULT=""                   # extra kernel parameters
    ```
 
    Then run `sudo update-grub`. Lines starting with `Experiment mode:` in its
-   output are warnings about the presets (a CPU that does not exist, CPU 0,
-   a half-isolated core).
+   output are warnings about the presets. Its line `Adding experiment mode
+   entries:` names the preset at the top level.
 
 4. **Make sure rtirq has IRQ threads.** rtirq only works with a PREEMPT_RT
    kernel or the kernel parameter `threadirqs`. Without them it does
@@ -109,7 +102,7 @@ the packages ship them, and the commands below change them for you.
 
 ## Running an experiment
 
-1. Boot `Debian GNU/Linux - Experiment mode, 6 isolated CPUs (2-7)`, or
+1. Boot `Debian GNU/Linux - Experiment mode, 4 isolated cores (CPUs ...)`, or
    another preset from `Experiment mode, other CPU presets`.
 2. Start **OpenSesame 4.1 with PsychoPy (RT Priority)** from the menu
    (**OpenSesame (RT Priority)** for the OpenSesame installed with apt).
@@ -164,8 +157,9 @@ manage-opensesame-rt-affinity --show      # the same for the OpenSesame installe
 
 | What | How |
 | --- | --- |
-| Other CPU presets | `EXPERIMENT_MODE_CPU_PRESETS` in `/etc/default/grub.d/experiment_mode_defaults.cfg`, then `sudo update-grub` |
-| Preset at the top level | `DEFAULT_NR_ISO_CPU` (number of CPUs of a preset, 0 for the preset without isolated CPUs), then `sudo update-grub` |
+| Other presets | `EXPERIMENT_MODE_CORE_PRESETS` (numbers of cores) in `/etc/default/grub.d/experiment_mode_defaults.cfg`, or your own CPU lists in `EXPERIMENT_MODE_CPU_PRESETS`; then `sudo update-grub` |
+| Preset at the top level | `DEFAULT_NR_ISO_CORES`: `auto` (the largest preset), a number of cores, or 0 for the preset without isolated cores; then `sudo update-grub` |
+| SMT in experiment mode | `EXPERIMENT_MODE_NOSMT="false"` keeps SMT on (both threads of an isolated core stay isolated), then `sudo update-grub` |
 | Extra kernel parameters in experiment mode | `GRUB_EXPERIMENT_MODE_DEFAULT`, then `sudo update-grub` |
 | Kernel of the top level entry | Newest Liquorix kernel, else newest kernel; `GRUB_TOP_LEVEL=/boot/vmlinuz-...` in `/etc/default/grub` chooses another one (GRUB 2.12 or later) |
 | Let other processes and IRQs use the isolated CPUs again | `sudo systemctl disable experiment-mode-cpus.service` (from the next boot), or `sudo /usr/lib/devjam/experiment-mode/confine-cpus --undo` (now: services and new IRQs; new logins; existing IRQs stay where they are) |
@@ -178,25 +172,29 @@ manage-opensesame-rt-affinity --show      # the same for the OpenSesame installe
 ## How it works
 
 ```
-GRUB: "Debian GNU/Linux - Experiment mode, 6 isolated CPUs (2-7)"
-  kernel: isolcpus=managed_irq,domain,2-7 nohz_full=2-7 rcu_nocbs=2-7
-          irqaffinity=0-1,8-15 experiment_mode=1
+GRUB: "Debian GNU/Linux - Experiment mode, 4 isolated cores (CPUs 2-9)"
+  kernel: isolcpus=managed_irq,domain,2-9 nohz_full=2-9 rcu_nocbs=2-9
+          irqaffinity=0-1,10-27 nosmt experiment_mode=1
    |
-   |  kernel: no other tasks, timer ticks, RCU callbacks or IRQs on CPUs 2-7
+   |  kernel: SMT off (CPUs 2, 4, 6, 8 stay online);
+   |          no other tasks, timer ticks, RCU callbacks or IRQs on them
    v
 systemd (ConditionKernelCommandLine on experiment_mode=1)
    |-- experiment-mode-cpus.service
-   |                           services, VMs, login sessions, IRQs -> CPUs 0-1,8-15
+   |                           services, VMs, login sessions, IRQs -> the other CPUs
    |-- irqbalance.service      does not run
-   |-- auto-pin-audio.service  then: sound card IRQs -> CPUs 2-7, spread
+   |-- auto-pin-audio.service  then: sound card IRQs -> CPUs 2, 4, 6, 8, spread
    |                           (again for every sound card plugged in, via udev)
    |-- rtirq.service           IRQ threads get SCHED_FIFO priorities
    |   rtirq-resume.service    (always, or only in experiment mode: switch-rtirq)
    v
 Menu entry "OpenSesame ... (RT Priority)"
    systemctl --user start opensesame-psychopy-rt.service  (apt: opensesame-rt.service)
-   -> SCHED_RR priority 40, on CPUs 2-7 (the isolated CPUs of this boot)
+   -> SCHED_RR priority 40, on CPUs 2, 4, 6, 8 (the isolated CPUs of this boot)
 ```
+
+The example is hypno: 8 P-cores with SMT siblings numbered next to each
+other (CPUs 0-15) and 12 E-cores (16-27).
 
 ### GRUB entries
 
@@ -211,11 +209,39 @@ installed kernels.
 
 Menu layout:
 
-- `<OS> - Experiment mode, N isolated CPUs (list)`: the preset of
-  `DEFAULT_NR_ISO_CPU`, with the top level kernel
+- `<OS> - Experiment mode, N isolated cores (CPUs list)`: the preset of
+  `DEFAULT_NR_ISO_CORES`, with the top level kernel
 - `Advanced options for <OS> - Experiment mode, ...`: every kernel
 - `Experiment mode, other CPU presets`: the same for each other preset,
-  including one without isolated CPUs (only `experiment_mode=1`)
+  including one without isolated cores (only `experiment_mode=1`, and
+  `nosmt`)
+
+### Presets
+
+A preset isolates whole cores. `update-grub` reads which CPUs share a core
+(`/sys/devices/system/cpu/cpuN/topology/thread_siblings_list`); that
+numbering differs between computers. On hypno the two threads of a core
+are numbered next to each other (core 1 = CPUs 2 and 3), on an AMD Ryzen 7
+8845HS they are N and N+8 (core 1 = CPUs 1 and 9).
+
+- The core of CPU 0 is never isolated; the other cores are taken in the
+  order of their first CPU (on Intel hybrid CPUs the P-cores first).
+- `EXPERIMENT_MODE_CORE_PRESETS="1 2 3 4"` makes presets of 1, 2, 3 and 4
+  cores, but a preset may isolate at most half of the cores: 1 on a dual
+  core, 1-2 on a quad core, 1-3 on a six core, 1-4 on eight cores or more
+  (E-cores count as cores, so hypno gets 1-4).
+- `DEFAULT_NR_ISO_CORES="auto"` puts the largest of them at the top level.
+- Both threads of a core are in the CPU lists. With `nosmt` one of them is
+  online and isolated; with `EXPERIMENT_MODE_NOSMT="false"` both are.
+- `EXPERIMENT_MODE_CPU_PRESETS` takes your own CPU lists instead (one per
+  preset, separated by spaces). `update-grub` then warns about a core that
+  is only half isolated (when SMT stays on), CPU 0 and CPUs that do not
+  exist.
+- Run `update-grub` with all CPUs online, or in an experiment mode boot
+  (`nosmt`). After `smt-manager` took threads offline, their cores are not
+  visible; with `EXPERIMENT_MODE_NOSMT="false"` it warns.
+- `DEFAULT_NR_ISO_CPU` (before 1.9.0, a number of CPUs) is no longer read;
+  `update-grub` warns when it is still set.
 
 The kernel parameters of a preset:
 
@@ -225,10 +251,11 @@ The kernel parameters of a preset:
 | `nohz_full=<cpus>` | No timer tick while one task runs (needs `CONFIG_NO_HZ_FULL` in the kernel) |
 | `rcu_nocbs=<cpus>` | RCU callbacks run on the other CPUs |
 | `irqaffinity=<other cpus>` | All IRQs start on the other CPUs; experiment-mode-cpus.service sets the same again at boot, auto-pin-audio and usb-affinity move chosen ones to the isolated CPUs |
+| `nosmt` | SMT off: one thread per core is online (`EXPERIMENT_MODE_NOSMT`); the normal entries keep SMT |
 | `experiment_mode=1` | Switch for the systemd units |
 
 The entry IDs start with `experiment-<preset>-` (for example
-`experiment-2-7-gnulinux-simple-<uuid>`), so they differ from those of the
+`experiment-2-9-gnulinux-simple-<uuid>`), so they differ from those of the
 normal entries; `GRUB_DEFAULT` can name one.
 
 ### Sound card IRQs
@@ -351,7 +378,8 @@ fixed CPUs set for one do not apply to the other.
 | Problem | Cause and fix |
 | --- | --- |
 | No experiment mode entries in GRUB | `ENABLE_EXPERIMENT_MODE` is not `"true"`, or `update-grub` did not run; check the `Experiment mode:` lines in its output |
-| A preset is missing | `update-grub` skipped it: CPU 0, a CPU that does not exist, or an invalid list |
+| A preset is missing | `update-grub` skipped it: more than half of the cores, or (own CPU lists) CPU 0, a CPU that does not exist, or an invalid list |
+| "isolated CPUs share a core with CPUs that are not isolated" | SMT is on and a preset isolates only one thread of a core: own CPU lists, or `update-grub` ran while threads were offline; run `sudo update-grub` with all CPUs online |
 | OpenSesame (RT) does not start | `journalctl --user -u opensesame-psychopy-rt` (apt: `-u opensesame-rt`); usually the user has no real-time limit: add the user to `audio` (setup step 7) and log in again |
 | OpenSesame (RT) runs on the wrong CPUs | `check-rt-processes -1` shows its CPUs (column CPUS); `manage-opensesame-affinity --show` shows a drop-in with fixed CPUs, which wins; `--disable` (and `--system --disable`) removes it. Started OpenSesame before the 1.10-1 update? Close it and start it again |
 | `check-isolation` warns that irqbalance runs | `systemctl cat irqbalance.service` should show the drop-in `disable-experiment.conf`; was the computer booted with `experiment_mode=1`? |
@@ -370,12 +398,17 @@ fixed CPUs set for one do not apply to the other.
   real-time scheduler does move real-time threads, such as those of
   OpenSesame (RT), between the isolated CPUs. Give a program as many
   isolated CPUs as it really uses.
-- **SMT.** An isolated CPU still shares its core with its SMT sibling. The
-  kernel documentation advises against SMT for isolation (`nosmt`). Switch
-  SMT at boot rather than during an experiment: `smt-manager` takes CPUs
-  offline and online (CPU hotplug), and then the kernel sets every task in
-  a cpuset to the CPUs of that cpuset (`cpuset_update_tasks_cpumask`), and
-  the IRQs of a CPU that goes offline move to other CPUs.
+- **SMT.** Two threads of one core share its execution units, so an
+  isolated CPU is disturbed by work on its sibling. The kernel's CPU
+  isolation guide says to avoid SMT and uses `nosmt` in its example;
+  experiment mode does the same. The other CPUs lose their second thread
+  too. Switch SMT at boot rather than during an experiment: `smt-manager`
+  takes CPUs offline and online (CPU hotplug), and then the kernel sets
+  every task in a cpuset to the CPUs of that cpuset
+  (`cpuset_update_tasks_cpumask`), and the IRQs of a CPU that goes offline
+  move to other CPUs.
+- **Offline CPUs in the lists.** With `nosmt`, `/sys/devices/system/cpu/isolated`
+  also names the offline threads. auto-pin-audio only uses the online ones.
 - **Normal processes on isolated CPUs cost OpenSesame time.** SCHED_RR 40
   wins from normal tasks, but the kernel gives normal tasks up to 50 ms per
   1000 ms on every CPU through its fair server (`sched_init_dl_servers` in
@@ -427,7 +460,8 @@ fixed CPUs set for one do not apply to the other.
 
 ## Sources
 
-- Linux kernel, `Documentation/admin-guide/cpu-isolation.rst` and
+- Linux kernel, `Documentation/admin-guide/cpu-isolation.rst` (avoid SMT,
+  `nosmt` in the example) and
   `Documentation/admin-guide/kernel-parameters.txt` (isolcpus, nohz_full,
   irqaffinity, threadirqs).
 - Linux kernel, `Documentation/ABI/testing/sysfs-devices-system-cpu`

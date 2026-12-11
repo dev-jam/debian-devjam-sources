@@ -60,7 +60,18 @@ pci_irqs() {
     done
 }
 
-read -ra cpus <<< "$(expand_cpus "$isolated")"
+# Only the isolated CPUs that are online: with nosmt the lists name both
+# threads of a core, and the kernel refuses an IRQ affinity without an
+# online CPU.
+online=" $(expand_cpus "$(cat /sys/devices/system/cpu/online)") "
+cpus=()
+for cpu in $(expand_cpus "$isolated"); do
+    [[ $online == *" $cpu "* ]] && cpus+=("$cpu")
+done
+if [ ${#cpus[@]} -eq 0 ]; then
+    echo "No isolated CPU is online, nothing to pin."
+    exit 0
+fi
 
 # IRQ -> names of the sound cards that use it
 declare -A cards=()
@@ -97,7 +108,7 @@ for irq in $irqs; do
     fi
 done
 
-echo "Isolated CPUs: $isolated"
+echo "Isolated CPUs: $isolated (online: ${cpus[*]})"
 printf '%-6s %-24s %s\n' IRQ "Sound card" CPU
 for irq in $irqs; do
     if [ -n "${keep[$irq]:-}" ]; then

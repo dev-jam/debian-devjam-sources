@@ -13,38 +13,60 @@
 # packages already run.
 #
 # Menu:
-#   <OS> - Experiment mode, 6 isolated CPUs (2-7)      default preset
-#   Advanced options for <OS> - Experiment mode, ...   all kernels
-#   Experiment mode, other CPU presets                 per other preset: an
-#                                                      entry and a kernel menu
+#   <OS> - Experiment mode, 4 isolated cores (CPUs 1-4,9-12)   default preset
+#   Advanced options for <OS> - Experiment mode, ...           all kernels
+#   Experiment mode, other CPU presets                         per other preset:
+#                                                              an entry and a
+#                                                              kernel menu
 #
-# Kernel parameters of a preset with CPUs 2-7 on a 16 CPU system:
-#   isolcpus=managed_irq,domain,2-7  no scheduling or managed IRQs on 2-7
-#   nohz_full=2-7 rcu_nocbs=2-7      no timer tick or RCU callbacks on 2-7
-#   irqaffinity=0-1,8-15             other IRQs start on the other CPUs
-#   experiment_mode=1                switch for the systemd units
+# Presets isolate whole cores. update-grub reads the topology of this
+# computer (/sys/devices/system/cpu/cpuN/topology): the core of CPU 0 is
+# never isolated, the others are taken in the order of their first CPU, and
+# a preset may isolate at most half of the cores. The defaults "1 2 3 4"
+# thus give 1 core on a dual core, 1-2 on a quad core, 1-3 on a six core and
+# 1-4 on an eight core or more. Both threads of an SMT core are in the CPU
+# lists, so the core stays isolated whichever thread is online.
+#
+# Kernel parameters of a 4 core preset on an 8 core CPU whose SMT siblings
+# are N and N+8:
+#   isolcpus=managed_irq,domain,1-4,9-12  no scheduling or managed IRQs there
+#   nohz_full=1-4,9-12 rcu_nocbs=1-4,9-12 no timer tick or RCU callbacks there
+#   irqaffinity=0,5-8,13-15               other IRQs start on the other CPUs
+#   nosmt                                 one thread per core (the kernel's
+#                                         CPU isolation guide advises against
+#                                         SMT); the normal entries keep SMT
+#   experiment_mode=1                     switch for the systemd units
 #
 # Settings, in /etc/default/grub.d/experiment_mode_defaults.cfg:
 #   ENABLE_EXPERIMENT_MODE        "true" adds the entries
+#   EXPERIMENT_MODE_NOSMT         "true" (default) adds nosmt to the entries
+#   EXPERIMENT_MODE_CORE_PRESETS  numbers of cores, one per preset (default
+#                                 "1 2 3 4"); a preset without isolated
+#                                 cores is always added
+#   DEFAULT_NR_ISO_CORES          cores of the preset at the top level:
+#                                 "auto" (default, the largest preset) or a
+#                                 number (0 = no isolated cores)
 #   EXPERIMENT_MODE_CPU_PRESETS   CPU lists separated by spaces, one per
-#                                 preset (default "2,3 2-5 2-7"); a preset
-#                                 without isolated CPUs is always added
-#   DEFAULT_NR_ISO_CPU            number of CPUs of the preset at the top
-#                                 level (default 6; 0 = no isolated CPUs)
+#                                 preset; when set, used instead of
+#                                 EXPERIMENT_MODE_CORE_PRESETS
 #   GRUB_EXPERIMENT_MODE_DEFAULT  extra kernel parameters, e.g. "threadirqs"
 
 set -o pipefail
 
 LINUX_SCRIPT=/etc/grub.d/10_linux
+CPU_SYSFS=/sys/devices/system/cpu
 
 warn() { echo "Experiment mode: $*" >&2; }
 
 # Settings and their defaults. grub-mkconfig sources the same files, but
 # only exports its own GRUB_* variables to the scripts in /etc/grub.d.
 ENABLE_EXPERIMENT_MODE=true
-EXPERIMENT_MODE_CPU_PRESETS="2,3 2-5 2-7"
-DEFAULT_NR_ISO_CPU=6
+EXPERIMENT_MODE_NOSMT=true
+EXPERIMENT_MODE_CORE_PRESETS="1 2 3 4"
+DEFAULT_NR_ISO_CORES=auto
+EXPERIMENT_MODE_CPU_PRESETS=""
 GRUB_EXPERIMENT_MODE_DEFAULT=""
+unset DEFAULT_NR_ISO_CPU
 for f in /etc/default/grub /etc/default/grub.d/*.cfg; do
     # shellcheck disable=SC1090
     if [ -f "$f" ]; then . "$f"; fi
@@ -56,6 +78,15 @@ set -u
 if [ ! -f "$LINUX_SCRIPT" ]; then
     warn "$LINUX_SCRIPT not found, no entries added"
     exit 0
+fi
+
+# Before 1.9.0 the presets counted CPUs.
+if [ -n "${DEFAULT_NR_ISO_CPU:-}" ]; then
+    warn "DEFAULT_NR_ISO_CPU is no longer used, set DEFAULT_NR_ISO_CORES instead (now: $DEFAULT_NR_ISO_CORES)"
+fi
+if [[ ! $DEFAULT_NR_ISO_CORES =~ ^(auto|[0-9]+)$ ]]; then
+    warn "invalid DEFAULT_NR_ISO_CORES '$DEFAULT_NR_ISO_CORES', using auto"
+    DEFAULT_NR_ISO_CORES=auto
 fi
 
 # --- CPU lists ("0-3,8" <-> "0 1 2 3 8") ---
@@ -78,7 +109,7 @@ expand_cpus() {
 
 compress_cpus() {
     local cpu start="" prev="" list=""
-    for cpu in $1 ""; do
+    for cpu in $(printf '%s\n' $1 | sort -nu) ""; do
         if [ -n "$prev" ] && [ "$cpu" = "$((prev + 1))" ]; then
             prev=$cpu
             continue
@@ -91,7 +122,49 @@ compress_cpus() {
     echo "${list#,}"
 }
 
-ALL_CPUS=$(expand_cpus "$(cat /sys/devices/system/cpu/present)")
+ALL_CPUS=$(expand_cpus "$(cat "$CPU_SYSFS/present")")
+ONLINE_CPUS=$(expand_cpus "$(cat "$CPU_SYSFS/online")")
+
+# --- Cores ---
+
+# The online CPUs of the core of CPU $1 (itself without topology files).
+# core_cpus_list is the newer name of thread_siblings_list.
+core_cpus() {
+    local f
+    for f in "$CPU_SYSFS/cpu$1/topology/core_cpus_list" "$CPU_SYSFS/cpu$1/topology/thread_siblings_list"; do
+        if [ -r "$f" ]; then compress_cpus "$(expand_cpus "$(cat "$f")")"; return; fi
+    done
+    echo "$1"
+}
+
+# CORES: the cores as CPU lists, in the order of their first CPU;
+# CORE_OF: CPU -> its core. Offline CPUs have no topology to read.
+declare -A CORE_OF=() SEEN=()
+CORES=()
+for cpu in $ONLINE_CPUS; do
+    core=$(core_cpus "$cpu")
+    CORE_OF[$cpu]=$core
+    [ -n "${SEEN[$core]:-}" ] && continue
+    SEEN[$core]=1
+    CORES+=("$core")
+done
+
+offline=""
+for cpu in $ALL_CPUS; do
+    [ -n "${CORE_OF[$cpu]:-}" ] || offline+=" $cpu"
+done
+if [ -n "$offline" ] && [ "$EXPERIMENT_MODE_NOSMT" != true ]; then
+    # Booted with nosmt (or smt-manager): the other threads are not visible.
+    warn "CPUs $(compress_cpus "$offline") are offline; their cores are unknown, so a preset may isolate only one thread of a core (run update-grub again with all CPUs online)"
+fi
+
+# Number of cores the CPUs in $1 belong to (an offline CPU counts as one).
+count_cores() {
+    local cpu
+    local -A cores=()
+    for cpu in $1; do cores[${CORE_OF[$cpu]:-$cpu}]=1; done
+    echo "${#cores[@]}"
+}
 
 # Prints the CPUs that are not in the preset, or fails for an invalid one.
 check_preset() {
@@ -113,13 +186,15 @@ check_preset() {
         warn "CPU 0 cannot be isolated, preset $preset skipped"
         return 1
     fi
-    for cpu in $isolated; do
-        # An isolated CPU still shares its core with its SMT sibling.
-        for sibling in $(expand_cpus "$(cat "/sys/devices/system/cpu/cpu$cpu/topology/thread_siblings_list" 2>/dev/null || echo "$cpu")"); do
-            [[ $isolated == *" $sibling "* ]] ||
-                warn "preset $preset: CPU $cpu shares a core with CPU $sibling, which is not isolated"
+    if [ "$EXPERIMENT_MODE_NOSMT" != true ]; then
+        for cpu in $isolated; do
+            # An isolated CPU still shares its core with its SMT sibling.
+            for sibling in $(expand_cpus "${CORE_OF[$cpu]:-$cpu}"); do
+                [[ $isolated == *" $sibling "* ]] ||
+                    warn "preset $preset: CPU $cpu shares a core with CPU $sibling, which is not isolated"
+            done
         done
-    done
+    fi
     for cpu in $ALL_CPUS; do
         [[ $isolated == *" $cpu "* ]] || hk+=" $cpu"
     done
@@ -128,32 +203,71 @@ check_preset() {
 
 # --- Presets ---
 
-declare -A PARAMS=() TITLE=()
-PRESETS=(none)
-PARAMS[none]="experiment_mode=1"
-TITLE[none]="Experiment mode, no isolated CPUs"
-read -ra preset_list <<< "$EXPERIMENT_MODE_CPU_PRESETS"
-for preset in "${preset_list[@]}"; do
-    [ -z "${PARAMS[$preset]:-}" ] || continue     # listed twice
-    housekeeping=$(check_preset "$preset") || continue
-    count=$(wc -w <<< "$(expand_cpus "$preset")")
-    PRESETS+=("$preset")
-    PARAMS[$preset]="isolcpus=managed_irq,domain,$preset nohz_full=$preset rcu_nocbs=$preset irqaffinity=$housekeeping experiment_mode=1"
-    TITLE[$preset]="Experiment mode, $count isolated CPUs ($preset)"
-done
+SMT_PARAM=""
+[ "$EXPERIMENT_MODE_NOSMT" = true ] && SMT_PARAM=" nosmt"
 
-# The preset with DEFAULT_NR_ISO_CPU CPUs goes to the top level.
-DEFAULT_PRESET=""
-for preset in "${PRESETS[@]}"; do
-    if [ "$preset" = none ]; then count=0; else count=$(wc -w <<< "$(expand_cpus "$preset")"); fi
-    if [ "$count" = "$DEFAULT_NR_ISO_CPU" ]; then
-        DEFAULT_PRESET=$preset
-        break
+declare -A PARAMS=() TITLE=() NCORES=()
+PRESETS=(none)
+PARAMS[none]="experiment_mode=1$SMT_PARAM"
+TITLE[none]="Experiment mode, no isolated cores"
+NCORES[none]=0
+
+add_preset() {     # CPU list, title
+    local preset="$1" housekeeping
+    [ -z "${PARAMS[$preset]:-}" ] || return 0     # listed twice
+    housekeeping=$(check_preset "$preset") || return 0
+    PRESETS+=("$preset")
+    PARAMS[$preset]="isolcpus=managed_irq,domain,$preset nohz_full=$preset rcu_nocbs=$preset irqaffinity=$housekeeping$SMT_PARAM experiment_mode=1"
+    TITLE[$preset]="Experiment mode, $2"
+    NCORES[$preset]=$(count_cores "$(expand_cpus "$preset")")
+}
+
+if [ -n "$EXPERIMENT_MODE_CPU_PRESETS" ]; then
+    read -ra preset_list <<< "$EXPERIMENT_MODE_CPU_PRESETS"
+    for preset in "${preset_list[@]}"; do
+        add_preset "$preset" "isolated CPUs $preset"
+    done
+else
+    # The cores that may be isolated: all but the core of CPU 0.
+    candidates=()
+    for core in "${CORES[@]}"; do
+        [ "$core" = "${CORE_OF[0]}" ] || candidates+=("$core")
+    done
+    max=$((${#CORES[@]} / 2))
+    read -ra preset_list <<< "$EXPERIMENT_MODE_CORE_PRESETS"
+    for n in "${preset_list[@]}"; do
+        if [[ ! $n =~ ^[1-9][0-9]*$ ]]; then
+            warn "invalid number of cores '$n' in EXPERIMENT_MODE_CORE_PRESETS, skipped"
+            continue
+        fi
+        ((n <= max)) || continue    # at most half of the cores
+        cpus=""
+        for ((i = 0; i < n; i++)); do cpus+=" $(expand_cpus "${candidates[i]}")"; done
+        if [ "$n" = 1 ]; then unit=core; else unit=cores; fi
+        list=$(compress_cpus "$cpus")
+        add_preset "$list" "$n isolated $unit (CPUs $list)"
+    done
+    if [ ${#PRESETS[@]} = 1 ]; then
+        warn "${#CORES[@]} core(s): no preset with isolated cores fits (at most half of the cores)"
     fi
-done
-if [ -z "$DEFAULT_PRESET" ]; then
+fi
+
+# The preset with DEFAULT_NR_ISO_CORES cores goes to the top level; "auto"
+# takes the last (largest) one.
+DEFAULT_PRESET=""
+if [ "$DEFAULT_NR_ISO_CORES" = auto ]; then
     DEFAULT_PRESET=${PRESETS[-1]}
-    warn "no preset with DEFAULT_NR_ISO_CPU=$DEFAULT_NR_ISO_CPU CPUs, using ${TITLE[$DEFAULT_PRESET]#Experiment mode, }"
+else
+    for preset in "${PRESETS[@]}"; do
+        if [ "${NCORES[$preset]}" = "$DEFAULT_NR_ISO_CORES" ]; then
+            DEFAULT_PRESET=$preset
+            break
+        fi
+    done
+    if [ -z "$DEFAULT_PRESET" ]; then
+        DEFAULT_PRESET=${PRESETS[-1]}
+        warn "no preset with DEFAULT_NR_ISO_CORES=$DEFAULT_NR_ISO_CORES cores, using ${TITLE[$DEFAULT_PRESET]#Experiment mode, }"
+    fi
 fi
 
 # Kernel of the top level entries: GRUB_TOP_LEVEL, else the newest Liquorix
@@ -209,7 +323,8 @@ for preset in "${PRESETS[@]}"; do
     others+="$entries"$'\n'
 done
 
-echo "Adding experiment mode entries: ${TITLE[$DEFAULT_PRESET]#Experiment mode, }" >&2
+smt=on; [ "$EXPERIMENT_MODE_NOSMT" = true ] && smt=off
+echo "Adding experiment mode entries: ${TITLE[$DEFAULT_PRESET]#Experiment mode, }, SMT $smt" >&2
 echo "$output"
 if [ -n "$others" ]; then
     echo "submenu 'Experiment mode, other CPU presets' \$menuentry_id_option 'experiment-presets' {"
