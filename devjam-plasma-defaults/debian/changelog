@@ -1,3 +1,11 @@
+devjam-plasma-defaults (1.6.0) unstable; urgency=medium
+
+  * Reset step: --describe prints what the step resets (the Plasma panel
+    and desktop layout), for the question devjam-user-defaults 1.2.0 asks
+    before it runs a step; Depends devjam-user-defaults (>= 1.2.0).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 18:45:00 +0100
+
 devjam-plasma-defaults (1.5.0) unstable; urgency=medium
 
   * New global theme devjam Breeze (Look-and-Feel package

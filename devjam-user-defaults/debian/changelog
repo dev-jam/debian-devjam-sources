@@ -1,3 +1,21 @@
+devjam-user-defaults (1.2.0) unstable; urgency=medium
+
+  * SMPlayer: --reset no longer replaces ~/.config/smplayer/smplayer.ini,
+    which holds all of SMPlayer's settings, but only sets the keys of the
+    defaults in it (icon set, style, main toolbar); other settings stay.
+    Files listed in /usr/share/devjam/user-defaults/<set>.merge are merged
+    this way by /usr/lib/devjam-user-defaults/merge-ini (line-based, so
+    QSettings keys such as toolbar1\2 and escaped values stay as they are;
+    new Depends python3). A backup copy is kept as for replaced files.
+  * Reset steps run only when asked: --steps runs them, --no-steps never;
+    otherwise --reset asks per step (a dialog with --confirm, a prompt in
+    a terminal) and skips it when it cannot ask. A step describes itself
+    with --describe for that question.
+  * The backup directory of a run gets -2, -3... when a run in the same
+    second already made one, so a backup is never overwritten.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 11 Dec 2026 18:45:00 +0100
+
 devjam-user-defaults (1.1.0) unstable; urgency=medium
 
   * Reset steps: after --reset of a set, an executable
