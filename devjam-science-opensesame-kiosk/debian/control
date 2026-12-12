@@ -1,0 +1,35 @@
+Source: devjam-science-opensesame-kiosk
+Section: science
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-opensesame-kiosk
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-opensesame-kiosk]
+
+Package: devjam-science-opensesame-kiosk
+Architecture: all
+Depends: ${misc:Depends}, xinit, x11-xserver-utils, x11-utils
+Recommends: xfonts-base
+Suggests: python3-opensesame-plugin-experiment-manager,
+ devjam-science-opensesame-psychopy, devjam-system-config-lowlatency
+Description: OpenSesame kiosk: one experiment fullscreen, no desktop
+ An X session that runs one OpenSesame experiment fullscreen, participant
+ after participant, without a desktop or window manager. Meant for a
+ Debian Live image without a display manager, where live-config logs the
+ live user in on tty1 and runs startx; the session is registered as an
+ x-session-manager alternative (priority 20, so an installed desktop
+ session keeps precedence unless the alternative is set by hand).
+ .
+  - Experiment: the kernel parameter devjam.experiment=, EXPERIMENT in
+    /etc/devjam/opensesame-kiosk.conf, or the only .osexp file in
+    /usr/share/devjam/experiments or ~/Desktop.
+  - Runtime: python3-opensesame-plugin-experiment-manager (native) or
+    opensesamerun-psychopy (devjam-science-opensesame-psychopy, venv);
+    one of them must be installed.
+  - Logs: on the partition labelled EXPDATA, which a udev rule mounts on
+    /media/expdata when it appears (writable for the group users);
+    without it they stay in the home directory and the session warns
+    that they are lost at power off in a live session.
+  - Real-time priority (SCHED_RR) and the isolated CPUs of experiment
+    mode, as opensesame-rt.service.

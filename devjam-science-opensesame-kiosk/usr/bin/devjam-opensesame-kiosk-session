@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# X session of an OpenSesame kiosk (devjam-science-opensesame-kiosk). In a
+# Debian Live image without a display manager, live-config logs the live user in on tty1 and runs startx in a loop
+# (component 0140-xinit, only without a display manager); Xsession starts
+# this script as x-session-manager. It runs one OpenSesame experiment
+# fullscreen, participant after participant. The logs go to the partition
+# labelled EXPDATA when it is mounted (checked before every participant),
+# otherwise to the home directory, which in the live session is the RAM
+# overlay: lost at power off, and the end message says so. It does not
+# return on its own: live-config would start X again at once.
+#
+# OpenSesame 4.1 has no working opensesamerun; run_experiment of the
+# Experiment Manager plugin takes its place, in one of two runtimes:
+#   native  python3 -m ...run_experiment (python3-opensesame-plugin-
+#           experiment-manager)
+#   venv    opensesamerun-psychopy (devjam-science-opensesame-psychopy,
+#           runs the same module in /opt/psychopy/PsychoPy/.venv)
+# Both take experiment.osexp [--subject=N] [--logfile=FILE] [--fullscreen];
+# exit codes 0 finished, 1 error, 2 invalid arguments, 3 aborted.
+#
+# Settings: /etc/devjam/opensesame-kiosk.conf.
+
+set -u
+
+CONF=/etc/devjam/opensesame-kiosk.conf
+EXPERIMENT=""
+SUBJECT="auto"
+END_ACTION="wait"
+RT_PRIORITY=40
+RUNTIME="auto"
+EXPDATA_DIR="/media/expdata/opensesame"
+EXPDATA_WAIT=5
+RAM_DIR="$HOME/opensesame"
+LOG_BASE=""
+LOG_IN_RAM=false
+
+EXPERIMENT_DIRS=(/usr/share/devjam/experiments "$HOME/Desktop")
+RUN_MODULE="opensesame_plugins.experiment_manager.experiment_manager.run_experiment"
+NATIVE_FILE="/usr/lib/python3/dist-packages/opensesame_plugins/experiment_manager/experiment_manager/run_experiment.py"
+VENV_RUN="/usr/bin/opensesamerun-psychopy"
+FONT="12x24"
+
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && . "$CONF"
+
+# msg TEXT [xmessage options]: centered message; returns xmessage's status
+# (the value of the button, 0 after -timeout). Without a window manager the
+# keyboard goes to the window under the pointer, which X puts in the middle
+# of the screen; the buttons also work with the mouse.
+msg() {
+    local text=$1
+    shift
+    xmessage -center -fn "$FONT" "$@" "$text"
+}
+
+power_off() {
+    systemctl poweroff || sudo -n systemctl poweroff
+    sleep 30
+}
+
+# ask_retry TEXT: message with "Retry" and "Power off"; returns after Retry
+ask_retry() {
+    msg "$1" -buttons "Retry:0,Power off:2" -default Retry
+    [[ $? -eq 2 ]] && power_off
+}
+
+# Prints the experiment file; prints an error and returns 1 when there is
+# none or more than one
+find_experiment() {
+    local p d
+    local -a found
+    # shellcheck disable=SC2013 # split on purpose: kernel parameters
+    for p in $(cat /proc/cmdline); do
+        case $p in
+            devjam.experiment=*) echo "${p#*=}"; return 0 ;;
+        esac
+    done
+    if [[ -n $EXPERIMENT ]]; then
+        echo "$EXPERIMENT"
+        return 0
+    fi
+    for d in "${EXPERIMENT_DIRS[@]}"; do
+        found=("$d"/*.osexp)
+        [[ -e ${found[0]} ]] || continue
+        if [[ ${#found[@]} -eq 1 ]]; then
+            echo "${found[0]}"
+            return 0
+        fi
+        echo "More than one experiment in $d; set EXPERIMENT= in $CONF" \
+             "or boot with devjam.experiment=PATH." >&2
+        return 1
+    done
+    echo "No experiment found: no devjam.experiment= kernel parameter, no" \
+         "EXPERIMENT= in $CONF, no *.osexp in ${EXPERIMENT_DIRS[*]}." >&2
+    return 1
+}
+
+# Prints the command (one word per line) that runs an experiment, for
+# RUNTIME auto (native when installed, else venv), native or venv; prints
+# an error and returns 1 when that runtime is not installed
+runtime_cmd() {
+    local native=false venv=false
+    [[ -f $NATIVE_FILE ]] && native=true
+    [[ -x $VENV_RUN ]] && venv=true
+    case $RUNTIME in
+        auto)
+            if $native; then
+                printf '%s\n' python3 -m "$RUN_MODULE"
+            elif $venv; then
+                printf '%s\n' "$VENV_RUN"
+            else
+                echo "No OpenSesame runtime: neither python3-opensesame-plugin-experiment-manager nor devjam-science-opensesame-psychopy is installed." >&2
+                return 1
+            fi
+            ;;
+        native)
+            if ! $native; then
+                echo "RUNTIME=native, but $NATIVE_FILE is missing (python3-opensesame-plugin-experiment-manager)." >&2
+                return 1
+            fi
+            printf '%s\n' python3 -m "$RUN_MODULE"
+            ;;
+        venv)
+            if ! $venv; then
+                echo "RUNTIME=venv, but $VENV_RUN is missing (devjam-science-opensesame-psychopy)." >&2
+                return 1
+            fi
+            printf '%s\n' "$VENV_RUN"
+            ;;
+        *)
+            echo "Unknown RUNTIME='$RUNTIME' in $CONF (auto, native or venv)." >&2
+            return 1
+            ;;
+    esac
+}
+
+expdata_ready() {
+    [[ -d $EXPDATA_DIR && -w $EXPDATA_DIR ]]
+}
+
+# Sets LOG_BASE: EXPDATA when it is mounted and writable, else RAM_DIR
+# (LOG_IN_RAM=true)
+choose_log_base() {
+    if expdata_ready; then
+        LOG_BASE=$EXPDATA_DIR
+        LOG_IN_RAM=false
+    else
+        LOG_BASE=$RAM_DIR
+        LOG_IN_RAM=true
+    fi
+}
+
+# next_subject DIR: one higher than the highest subject-N.csv in DIR
+next_subject() {
+    local f n max=0
+    for f in "$1"/subject-*.csv; do
+        n=${f##*/subject-}
+        n=${n%.csv}
+        [[ $n =~ ^[0-9]+$ ]] || continue
+        (( 10#$n > max )) && max=$((10#$n))
+    done
+    echo $((max + 1))
+}
+
+# run_once EXPERIMENT: one participant; sets RESULT (text for the message)
+# and returns the exit code of run_experiment
+run_once() {
+    local exp=$1 name logdir subject logfile output isolated status runtime
+    local -a cmd
+
+    name=$(basename "$exp" .osexp)
+    choose_log_base
+    logdir="$LOG_BASE/$name"
+    if ! mkdir -p "$logdir"; then
+        RESULT="Cannot create $logdir."
+        return 1
+    fi
+
+    if [[ $SUBJECT == auto ]]; then
+        subject=$(next_subject "$logdir")
+    else
+        subject=$SUBJECT
+    fi
+    logfile="$logdir/subject-$subject.csv"
+    # A fixed subject number never overwrites an earlier log
+    [[ -e $logfile ]] && logfile="$logdir/subject-${subject}_$(date +%Y%m%d-%H%M%S).csv"
+    output="${logfile%.csv}.output.log"
+
+    if ! runtime=$(runtime_cmd 2>&1); then
+        RESULT=$runtime
+        return 1
+    fi
+    mapfile -t cmd <<< "$runtime"
+    cmd+=("$exp" --fullscreen --subject="$subject" --logfile="$logfile")
+    # Experiment mode: the CPUs isolated with isolcpus=, as opensesame-rt-launch
+    isolated=$(cat /sys/devices/system/cpu/isolated 2>/dev/null)
+    [[ -n $isolated ]] && cmd=(taskset -c "$isolated" "${cmd[@]}")
+
+    {
+        echo "Experiment: $exp"
+        echo "Subject:    $subject"
+        echo "Log:        $logfile"
+        $LOG_IN_RAM && echo "W: no writable EXPDATA partition ($EXPDATA_DIR); logs in RAM, lost at power off"
+        echo "Started:    $(date --iso-8601=seconds)"
+        echo "Isolated CPUs: ${isolated:-none}"
+        if (( RT_PRIORITY > 0 )); then
+            if chrt -r "$RT_PRIORITY" true 2>/dev/null; then
+                cmd=(chrt -r "$RT_PRIORITY" "${cmd[@]}")
+                echo "Priority:   SCHED_RR $RT_PRIORITY"
+            else
+                echo "W: cannot set SCHED_RR $RT_PRIORITY (rtprio limit:" \
+                     "$(ulimit -r)); running at normal priority"
+            fi
+        fi
+        echo "Command:    ${cmd[*]}"
+        echo
+    } > "$output" 2>&1
+
+    (cd "$logdir" && "${cmd[@]}") >> "$output" 2>&1
+    status=$?
+    echo "Finished:   $(date --iso-8601=seconds), exit code $status" >> "$output"
+    sync
+
+    case $status in
+        0) RESULT="Subject $subject finished." ;;
+        3) RESULT="Subject $subject aborted." ;;
+        *) RESULT="Error (exit code $status) for subject $subject.
+See $output" ;;
+    esac
+    RESULT="$RESULT
+
+Experiment: $name
+Log: $logfile"
+    $LOG_IN_RAM && RESULT="$RESULT
+
+WARNING: no EXPDATA partition. The logs are in RAM and are LOST at
+power off. Connect the EXPDATA partition and copy them from
+$logdir."
+    return "$status"
+}
+
+xset s off -dpms s noblank
+
+# At boot the EXPDATA mount (udev -> devjam-expdata-mount@.service) can
+# still be on its way; give it a few seconds before falling back to RAM.
+for (( i = 0; i < EXPDATA_WAIT; i++ )); do
+    expdata_ready && break
+    sleep 1
+done
+
+while true; do
+    if ! exp=$(find_experiment 2>&1); then
+        ask_retry "$exp"
+        continue
+    fi
+    if [[ ! -r $exp ]]; then
+        ask_retry "Experiment not found or not readable: $exp"
+        continue
+    fi
+
+    RESULT=""
+    run_once "$exp"
+    status=$?
+    ok=false
+    [[ $status -eq 0 || $status -eq 3 ]] && ok=true
+
+    case $END_ACTION in
+        restart)
+            $ok && continue
+            ;;
+        poweroff)
+            # Never power off on its own with the logs in RAM
+            $ok && ! $LOG_IN_RAM && power_off
+            ;;
+    esac
+    msg "$RESULT" -buttons "Next participant:0,Power off:2" \
+        -default "Next participant"
+    [[ $? -eq 2 ]] && power_off
+done

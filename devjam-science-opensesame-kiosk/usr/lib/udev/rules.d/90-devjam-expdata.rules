@@ -1,0 +1,5 @@
+# OpenSesame kiosk (devjam-science-opensesame-kiosk): mount the partition labelled EXPDATA on
+# /media/expdata when it appears (at boot or when plugged in later).
+# Started from udev, so a boot without the partition does not wait for it.
+# After 60-persistent-storage.rules, which sets ID_FS_LABEL.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="EXPDATA", TAG+="systemd", ENV{SYSTEMD_WANTS}+="devjam-expdata-mount@%k.service"

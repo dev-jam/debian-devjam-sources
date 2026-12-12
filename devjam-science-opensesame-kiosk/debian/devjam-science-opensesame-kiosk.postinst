@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# Priority 20: an installed desktop session (startplasma-x11 has 40) keeps
+# precedence in auto mode; a kiosk image sets the alternative itself.
+if [ "$1" = "configure" ]; then
+	update-alternatives --install /usr/bin/x-session-manager \
+		x-session-manager /usr/bin/devjam-opensesame-kiosk-session 20
+fi
+
+#DEBHELPER#
+
+exit 0
