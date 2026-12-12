@@ -1,0 +1,42 @@
+#!/bin/sh
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# live-config component: no periodic apt runs in the live session.
+# live-config only runs at a live boot (boot=live); an installed system never
+# runs this, so it keeps APT::Periodic from /etc/apt/apt.conf.d (for example
+# the daily list update of 20auto-upgrades).
+#
+# apt-daily.timer runs at 6:00 and 18:00 plus up to 12 h random delay, so
+# "apt update" would start at an unpredictable moment, also during an
+# experiment: CPU, disk and network load, and all package lists downloaded
+# into the RAM overlay, lost at power off. With APT::Periodic::Enable "0"
+# apt.systemd.daily (apt-daily and apt-daily-upgrade) exits at once.
+# Written to the live root (tmpfs overlay), so nothing persists into the
+# squashfs or an installation.
+
+Init ()
+{
+	if [ -e /var/lib/live/config/devjam-no-apt-periodic ]
+	then
+		exit 0
+	fi
+
+	printf ' devjam-no-apt-periodic'
+}
+
+Config ()
+{
+	mkdir -p /etc/apt/apt.conf.d
+
+cat > /etc/apt/apt.conf.d/99devjam-live-no-periodic << EOF2
+// Written by live-config (2090-devjam-no-apt-periodic) at live boot:
+// no periodic apt runs (apt-daily, apt-daily-upgrade) in the live session.
+APT::Periodic::Enable "0";
+EOF2
+
+	# Creating state file
+	touch /var/lib/live/config/devjam-no-apt-periodic
+}
+
+Init
+Config

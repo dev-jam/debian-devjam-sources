@@ -19,5 +19,9 @@ Description: Debian Live session settings by devjam
     D-Bus activation nor by the GNOME/MATE autostart files. Everything is
     written to the live root, so an installed system keeps KWallet with
     its first-use wizard.
+  - live-config component devjam-no-apt-periodic: no periodic apt runs
+    (apt-daily, apt-daily-upgrade) in the live session, so no package
+    list download into RAM at a random moment, also not during an
+    experiment. An installed system keeps its APT::Periodic settings.
   - the groups of the live user (LIVE_USER_DEFAULT_GROUPS), including
     psychopy, psychtoolbox, dialout and lp for lab hardware.
