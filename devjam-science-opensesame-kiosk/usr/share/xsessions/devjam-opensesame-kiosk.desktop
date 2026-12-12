@@ -1,6 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=OpenSesame Kiosk
+GenericName=Experiment kiosk
 Comment=Runs one OpenSesame experiment fullscreen, without a desktop
 Exec=/usr/bin/devjam-opensesame-kiosk-session
 TryExec=/usr/bin/devjam-opensesame-kiosk-session
+Icon=opensesame
+Keywords=opensesame;experiment;kiosk;fullscreen;psychology;lab;

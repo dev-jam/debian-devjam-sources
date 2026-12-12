@@ -3,6 +3,7 @@
 # it, and so unmounts, when the device goes away.
 [Unit]
 Description=Mount the EXPDATA partition %I on /media/expdata
+Documentation=file:///usr/share/doc/devjam-science-opensesame-kiosk/README.md
 BindsTo=dev-%i.device
 After=dev-%i.device
 

@@ -2,3 +2,7 @@
 
 %:
 	dh $@
+
+# The unit points to README.md (Documentation=file:///...README.md).
+override_dh_compress:
+	dh_compress -XREADME.md
