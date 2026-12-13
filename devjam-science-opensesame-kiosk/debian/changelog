@@ -1,3 +1,18 @@
+devjam-science-opensesame-kiosk (1.3.0) unstable; urgency=medium
+
+  * Resolution: an experiment can list the resolutions it has stimuli for
+    in the experiment variable devjam_resolutions ("1920x1080 3840x2160",
+    or "native"). The operator screen offers those the screen supports
+    (default: the native one when listed, else the first); the session
+    switches the screen to it with xrandr (keeping the refresh rate when
+    the mode has it), runs the experiment with --resolution and switches
+    back afterwards. Experiments without the variable run as before.
+  * The operator screen prints its values as subject=N and resolution=WxH.
+  * Suggests python3-opensesame-plugin-experiment-manager (>= 4.1.0), the
+    first with --resolution.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 13 Dec 2026 16:20:00 +0100
+
 devjam-science-opensesame-kiosk (1.2.0) unstable; urgency=medium
 
   * Operator screen (PyQt6) before and after each participant: subject
