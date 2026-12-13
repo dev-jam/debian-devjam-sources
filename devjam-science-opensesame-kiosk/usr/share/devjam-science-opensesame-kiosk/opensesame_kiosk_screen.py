@@ -3,19 +3,22 @@
 """Operator screen of the OpenSesame kiosk (devjam-opensesame-kiosk-session).
 
 A full-screen window with a message, where the logs go (EXPDATA or RAM),
-the mounted USB sticks, an optional subject number field and buttons. The
-exit status is the code of the button that was pressed, as with xmessage:
+the mounted USB sticks, an optional subject number field, an optional
+resolution list and buttons. The exit status is the code of the button that
+was pressed, as with xmessage:
 
     PYTHON -I opensesame_kiosk_screen.py
         --buttons "Start:0,Files:10,Power off:20" [--default Start]
         [--title TEXT] [--text TEXT] [--location TEXT] [--ram] [--usb TEXT]
-        [--subject N]
+        [--subject N] [--resolutions WxH,WxH --resolution WxH [--native WxH]]
 
 PYTHON is any Python with PyQt6: python3 (python3-pyqt6) or the PsychoPy
 venv's, which is why this file has no #! line and is not executable.
 
-With --subject the field starts at N and the chosen number is printed on
-stdout when a button is pressed. Return presses the default button; Escape
+With --subject the field starts at N; with --resolutions a list offers those
+resolutions and starts at --resolution (--native marks the screen's native
+one). When a button is pressed the chosen values are printed on stdout, one
+per line: "subject=N" and "resolution=WxH", for those that were shown. Return presses the default button; Escape
 and closing the window do nothing. The window covers the whole screen, so
 it gets the keyboard also without a window manager.
 """
@@ -25,8 +28,9 @@ import sys
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCursor, QFont, QKeySequence, QShortcut
-from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
-                             QPushButton, QSpinBox, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QApplication, QComboBox, QFrame, QHBoxLayout,
+                             QLabel, QPushButton, QSpinBox, QVBoxLayout,
+                             QWidget)
 
 SUBJECT_MAX = 999999
 # Python itself exits with 1 (traceback) or 2 (argparse); button codes
@@ -49,6 +53,19 @@ def parse_buttons(text):
     return buttons
 
 
+def parse_resolution(text):
+    """'1920x1080' -> '1920x1080'; anything else is an error."""
+    width, sep, height = text.partition('x')
+    if not sep or not width.isdigit() or not height.isdigit():
+        raise argparse.ArgumentTypeError(f'{text!r}: expected WIDTHxHEIGHT')
+    return text
+
+
+def parse_resolutions(text):
+    """'1920x1080,3840x2160' -> ['1920x1080', '3840x2160']"""
+    return [parse_resolution(item) for item in text.split(',')]
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--buttons', type=parse_buttons, required=True,
@@ -64,6 +81,12 @@ def parse_args(argv):
                         help='mounted USB sticks, one line')
     parser.add_argument('--subject', type=int,
                         help='show a subject number field with this value')
+    parser.add_argument('--resolutions', type=parse_resolutions,
+                        help='show a list of these resolutions (WxH,WxH)')
+    parser.add_argument('--resolution', type=parse_resolution,
+                        help='the resolution the list starts at')
+    parser.add_argument('--native', type=parse_resolution,
+                        help="the screen's native resolution, marked in the list")
     args = parser.parse_args(argv)
     labels = [label for label, _ in args.buttons]
     if args.default is None:
@@ -72,6 +95,13 @@ def parse_args(argv):
         parser.error(f'--default {args.default!r} is not a button label')
     if args.subject is not None and not 0 <= args.subject <= SUBJECT_MAX:
         parser.error(f'--subject must be 0-{SUBJECT_MAX}')
+    if args.resolutions is None:
+        if args.resolution is not None:
+            parser.error('--resolution needs --resolutions')
+    elif args.resolution is None:
+        args.resolution = args.resolutions[0]
+    elif args.resolution not in args.resolutions:
+        parser.error(f'--resolution {args.resolution!r} is not in --resolutions')
     return args
 
 
@@ -81,6 +111,7 @@ class Screen(QWidget):
         self.args = args
         self.code = None
         self.spin = None
+        self.combo = None
         self.default_button = None
 
         self.setWindowTitle(args.title)
@@ -93,7 +124,9 @@ class Screen(QWidget):
             'QPushButton { background: #3c4043; border: 2px solid #5f6368;'
             ' border-radius: 6px; padding: 10px 24px; }'
             'QPushButton:default, QPushButton:focus { border-color: #8ab4f8; }'
-            'QSpinBox { background: #e8eaed; color: #202124; padding: 4px; }')
+            'QSpinBox, QComboBox { background: #e8eaed; color: #202124; padding: 4px; }'
+            'QComboBox QAbstractItemView { background: #e8eaed; color: #202124;'
+            ' selection-background-color: #8ab4f8; }')
 
         panel = QFrame(objectName='panel')
         box = QVBoxLayout(panel)
@@ -133,6 +166,21 @@ class Screen(QWidget):
             self.spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
             self.spin.setMinimumWidth(200)
             row.addWidget(self.spin)
+            row.addStretch()
+            box.addLayout(row)
+
+        if args.resolutions is not None:
+            row = QHBoxLayout()
+            row.addWidget(QLabel('Resolution:'))
+            self.combo = QComboBox()
+            for resolution in args.resolutions:
+                label = resolution
+                if resolution == args.native:
+                    label += ' (native)'
+                self.combo.addItem(label, resolution)
+            self.combo.setCurrentIndex(args.resolutions.index(args.resolution))
+            self.combo.setMinimumWidth(320)
+            row.addWidget(self.combo)
             row.addStretch()
             box.addLayout(row)
 
@@ -177,7 +225,9 @@ class Screen(QWidget):
         self.code = code
         if self.spin is not None:
             self.spin.interpretText()
-            print(self.spin.value(), flush=True)
+            print(f'subject={self.spin.value()}', flush=True)
+        if self.combo is not None:
+            print(f'resolution={self.combo.currentData()}', flush=True)
         QApplication.exit(code)
 
     def keyPressEvent(self, event):

@@ -23,8 +23,22 @@
 #           experiment-manager)
 #   venv    opensesamerun-psychopy (devjam-science-opensesame-psychopy,
 #           runs the same module in /opt/psychopy/PsychoPy/.venv)
-# Both take experiment.osexp [--subject=N] [--logfile=FILE] [--fullscreen];
+# Both take experiment.osexp [--subject=N] [--logfile=FILE] [--fullscreen]
+# [--resolution=WIDTHxHEIGHT] (the last since experiment-manager 4.1.0);
 # exit codes 0 finished, 1 error, 2 invalid arguments, 3 aborted.
+#
+# Resolution: an experiment may list the resolutions it has stimuli for in
+# the experiment variable devjam_resolutions, e.g.
+#   set devjam_resolutions "1920x1080 3840x2160"
+# The operator screen then offers those the screen supports (default: the
+# screen's native resolution when it is listed, else the first one), the
+# session switches the screen to it with xrandr (keeping the refresh rate
+# when the mode has it) and runs the experiment with --resolution, and
+# switches back afterwards. "native" runs the experiment at the screen's
+# native resolution, without a choice. Without the variable the experiment
+# runs as saved and the screen is not switched. The PsychoPy backend sizes a
+# fullscreen window to the screen, not to the experiment, so both must
+# match.
 #
 # Settings: /etc/devjam/opensesame-kiosk.conf.
 
@@ -42,6 +56,29 @@ RAM_DIR="$HOME/opensesame"
 FILE_MANAGER="pcmanfm-qt"
 LOG_BASE=""
 LOG_IN_RAM=false
+
+# Screen modes (xrandr_query): output, current mode and rate, native
+# (preferred) mode, and all modes as lines "WxH RATE RATE ..."
+XR_OUTPUT=""
+XR_CURRENT=""
+XR_CURRENT_RATE=""
+XR_PREFERRED=""
+XR_MODES=""
+# The mode when the session started; restored after every run
+START_MODE=""
+START_RATE=""
+NATIVE_MODE=""
+# Resolution of the current experiment (resolution_choices): RES_CHOICES
+# the modes to offer (space-separated), empty = run as saved; RESOLUTION
+# the chosen one
+RES_EXP=""
+RES_CHOICES=""
+RESOLUTION=""
+# Error texts of xrandr_query, resolution_choices and set_mode (they set
+# variables, so they cannot run in $(...))
+XR_ERROR=""
+RES_ERROR=""
+SWITCH_ERROR=""
 
 EXPERIMENT_DIRS=(/usr/share/devjam/experiments "$HOME/Desktop")
 RUN_MODULE="opensesame_plugins.experiment_manager.experiment_manager.run_experiment"
@@ -144,6 +181,147 @@ runtime_cmd() {
     esac
 }
 
+# Sets the XR_* variables from xrandr; sets XR_ERROR and returns 1 when
+# that fails
+xrandr_query() {
+    local out lines
+    XR_ERROR=""
+    if ! out=$(xrandr --current 2>&1); then
+        XR_ERROR="xrandr --current failed: $out"
+        return 1
+    fi
+    XR_OUTPUT=$(awk '$2 == "connected" && $3 == "primary" { print $1; exit }' <<< "$out")
+    [[ -n $XR_OUTPUT ]] || XR_OUTPUT=$(awk '$2 == "connected" { print $1; exit }' <<< "$out")
+    if [[ -z $XR_OUTPUT ]]; then
+        XR_ERROR="xrandr: no connected screen"
+        return 1
+    fi
+    # The mode lines of that output: "  1920x1080  60.00*+  50.00", with
+    # * = current and + = preferred (sometimes " +" as a word of its own)
+    lines=$(awk -v o="$XR_OUTPUT" '$1 == o { f = 1; next } /^[^ \t]/ { f = 0 } f && $1 ~ /^[0-9]+x[0-9]+$/' <<< "$out")
+    XR_MODES=$(awk '{ printf "%s", $1; for (i = 2; i <= NF; i++) { r = $i; gsub(/[*+]/, "", r); if (r != "") printf " %s", r } print "" }' <<< "$lines")
+    XR_CURRENT=$(awk '{ for (i = 2; i <= NF; i++) if ($i ~ /\*/) { print $1; exit } }' <<< "$lines")
+    XR_CURRENT_RATE=$(awk '{ for (i = 2; i <= NF; i++) if ($i ~ /\*/) { r = $i; gsub(/[*+]/, "", r); print r; exit } }' <<< "$lines")
+    XR_PREFERRED=$(awk '{ for (i = 2; i <= NF; i++) if ($i ~ /\+/) { print $1; exit } }' <<< "$lines")
+    return 0
+}
+
+# mode_supported WxH: the screen has this mode
+mode_supported() {
+    awk -v m="$1" '$1 == m { found = 1 } END { exit !found }' <<< "$XR_MODES"
+}
+
+# mode_rate WxH: the refresh rate to use: the rate of the session start
+# when the mode has it, else the highest
+mode_rate() {
+    local rates
+    rates=$(awk -v m="$1" '$1 == m { for (i = 2; i <= NF; i++) print $i }' <<< "$XR_MODES")
+    if [[ -n $START_RATE ]] && grep -qxF -- "$START_RATE" <<< "$rates"; then
+        echo "$START_RATE"
+    else
+        sort -g <<< "$rates" | tail -n 1
+    fi
+}
+
+# set_mode WxH [RATE]: switches the screen; sets SWITCH_ERROR and returns
+# 1 when that fails
+set_mode() {
+    local mode=$1 rate=${2:-} err
+    SWITCH_ERROR=""
+    if ! xrandr_query; then
+        SWITCH_ERROR=$XR_ERROR
+        return 1
+    fi
+    if [[ $XR_CURRENT == "$mode" && ( -z $rate || $XR_CURRENT_RATE == "$rate" ) ]]; then
+        return 0
+    fi
+    [[ -n $rate ]] || rate=$(mode_rate "$mode")
+    if ! err=$(xrandr --output "$XR_OUTPUT" --mode "$mode" --rate "$rate" 2>&1); then
+        SWITCH_ERROR="xrandr --output $XR_OUTPUT --mode $mode --rate $rate: ${err:-failed}"
+        return 1
+    fi
+    if ! xrandr_query; then
+        SWITCH_ERROR=$XR_ERROR
+        return 1
+    fi
+    if [[ $XR_CURRENT != "$mode" ]]; then
+        SWITCH_ERROR="xrandr set $XR_OUTPUT to $mode, but the screen is at ${XR_CURRENT:-an unknown mode}"
+        return 1
+    fi
+    return 0
+}
+
+# Back to the mode of the session start (after a run)
+restore_mode() {
+    [[ -n $START_MODE ]] || return 0
+    set_mode "$START_MODE" "$START_RATE" ||
+        echo "W: could not switch the screen back to $START_MODE: $SWITCH_ERROR" >&2
+}
+
+# experiment_resolutions EXP: prints the value of the experiment variable
+# devjam_resolutions, empty when the experiment has none. An .osexp is a
+# tar.gz with script.opensesame, or the plain script.
+experiment_resolutions() {
+    local script
+    script=$(tar -xzOf "$1" script.opensesame 2>/dev/null) || script=$(cat -- "$1")
+    sed -n 's/^set devjam_resolutions "\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' <<< "$script" | head -n 1
+}
+
+# resolution_choices EXP: for a new experiment, sets RES_CHOICES (the
+# modes of devjam_resolutions the screen supports, in the order of the
+# experiment; empty = run as saved) and RESOLUTION (the native mode when
+# listed, else the first); sets RES_ERROR and returns 1 when that fails
+resolution_choices() {
+    local value word
+    local -a listed=() supported=()
+    [[ $1 == "$RES_EXP" ]] && return 0
+    RES_EXP="" RES_CHOICES="" RESOLUTION="" RES_ERROR=""
+    value=$(experiment_resolutions "$1")
+    if [[ -z $value ]]; then
+        RES_EXP=$1
+        return 0
+    fi
+    if [[ -z $NATIVE_MODE ]]; then
+        RES_ERROR="The experiment sets devjam_resolutions=\"$value\", but xrandr gives no screen mode, so the resolution cannot be set."
+        return 1
+    fi
+    if [[ $value == native ]]; then
+        listed=("$NATIVE_MODE")
+    else
+        for word in $value; do
+            if [[ ! $word =~ ^[0-9]+x[0-9]+$ ]]; then
+                RES_ERROR="Invalid devjam_resolutions=\"$value\" in the experiment: '$word' is not WIDTHxHEIGHT (or use native)."
+                return 1
+            fi
+            listed+=("$word")
+        done
+    fi
+    if ! xrandr_query; then
+        RES_ERROR=$XR_ERROR
+        return 1
+    fi
+    for word in "${listed[@]}"; do
+        mode_supported "$word" && supported+=("$word")
+    done
+    if [[ ${#supported[@]} -eq 0 ]]; then
+        RES_ERROR="The screen ($XR_OUTPUT) supports none of the resolutions of this experiment (${listed[*]}). Its modes: $(awk '{ print $1 }' <<< "$XR_MODES" | sort -u -t x -k1,1n -k2,2n | paste -sd ' ')."
+        return 1
+    fi
+    RES_CHOICES="${supported[*]}"
+    RESOLUTION=${supported[0]}
+    for word in "${supported[@]}"; do
+        [[ $word == "$NATIVE_MODE" ]] && RESOLUTION=$word
+    done
+    RES_EXP=$1
+    return 0
+}
+
+# runtime_supports_resolution CMD...: the run_experiment of this runtime has
+# --resolution (experiment-manager 4.1.0 or later)
+runtime_supports_resolution() {
+    "$@" --help 2>&1 | grep -q -- '--resolution'
+}
+
 expdata_ready() {
     [[ -d $EXPDATA_DIR && -w $EXPDATA_DIR ]]
 }
@@ -186,17 +364,28 @@ status_lines() {
     USB_LINE="USB sticks: ${mounts:-none}"
 }
 
-# operator_screen BUTTONS DEFAULT TEXT [SUBJECT]: operator screen with TITLE,
-# LOCATION and USB_LINE. BUTTONS as for xmessage: "Start:0,Files:10".
-# Returns the code of the button; with SUBJECT a number field starts at
-# SUBJECT and the chosen number is printed. Falls back to xmessage (without
-# the number field) when the Qt screen cannot run.
+# operator_screen BUTTONS DEFAULT TEXT [SUBJECT [RESOLUTIONS RESOLUTION]]:
+# operator screen with TITLE, LOCATION and USB_LINE. BUTTONS as for
+# xmessage: "Start:0,Files:10". Returns the code of the button. With
+# SUBJECT a number field starts at SUBJECT ("" = no field); with more than
+# one of RESOLUTIONS (space-separated) a list starts at RESOLUTION. Prints
+# "subject=N" and "resolution=WxH" for those that were given. Falls back to
+# xmessage (without the field and the list: the given values are used) when
+# the Qt screen cannot run.
 operator_screen() {
-    local buttons=$1 default=$2 text=$3 subject=${4:-} out rc code
+    local buttons=$1 default=$2 text=$3 subject=${4:-} resolutions=${5:-} resolution=${6:-}
+    local out rc code values=""
     local -a args=(--buttons "$buttons" --default "$default" --title "$TITLE"
                    --text "$text" --location "$LOCATION" --usb "$USB_LINE")
     $LOG_IN_RAM && args+=(--ram)
     [[ -n $subject ]] && args+=(--subject "$subject")
+    if [[ $resolutions == *" "* ]]; then
+        args+=(--resolutions "${resolutions// /,}" --resolution "$resolution")
+        [[ -n $NATIVE_MODE ]] && args+=(--native "$NATIVE_MODE")
+    fi
+    [[ -n $subject ]] && values="subject=$subject"
+    [[ -n $resolution ]] && values="${values:+$values
+}resolution=$resolution"
     if [[ -n $SCREEN_PYTHON ]]; then
         out=$("$SCREEN_PYTHON" -I "$SCREEN" "${args[@]}")
         rc=$?
@@ -205,7 +394,7 @@ operator_screen() {
     fi
     for code in $(tr ',' '\n' <<< "$buttons" | sed 's/.*://'); do
         if [[ $rc == "$code" ]]; then
-            [[ -n $subject ]] && echo "${out:-$subject}"
+            [[ -n $values ]] && echo "${out:-$values}"
             return "$rc"
         fi
     done
@@ -218,9 +407,10 @@ $text
 $LOCATION
 $USB_LINE${subject:+
 
-Subject: $subject}"
+Subject: $subject}${resolution:+
+Resolution: $resolution}"
     rc=$?
-    [[ -n $subject ]] && echo "$subject"
+    [[ -n $values ]] && echo "$values"
     return "$rc"
 }
 
@@ -290,10 +480,12 @@ error_screen() {
     esac
 }
 
-# run_once EXPERIMENT SUBJECT LOGDIR: one participant; sets RESULT (text
-# for the operator screen) and returns the exit code of run_experiment
+# run_once EXPERIMENT SUBJECT LOGDIR [RESOLUTION]: one participant; sets
+# RESULT (text for the operator screen) and returns the exit code of
+# run_experiment. With RESOLUTION the screen is switched to it first (and
+# back afterwards) and the experiment runs with --resolution.
 run_once() {
-    local exp=$1 subject=$2 logdir=$3 logfile output isolated status runtime
+    local exp=$1 subject=$2 logdir=$3 resolution=${4:-} logfile output isolated status runtime
     local -a cmd
 
     logfile="$logdir/subject-$subject.csv"
@@ -306,7 +498,20 @@ run_once() {
         return 1
     fi
     mapfile -t cmd <<< "$runtime"
+    if [[ -n $resolution ]]; then
+        if ! runtime_supports_resolution "${cmd[@]}"; then
+            RESULT="The experiment lists resolutions (devjam_resolutions), but ${cmd[*]} has no --resolution option (experiment-manager 4.1.0 or later)."
+            return 1
+        fi
+        if ! set_mode "$resolution"; then
+            RESULT="Cannot switch the screen to $resolution:
+$SWITCH_ERROR"
+            restore_mode
+            return 1
+        fi
+    fi
     cmd+=("$exp" --fullscreen --subject="$subject" --logfile="$logfile")
+    [[ -n $resolution ]] && cmd+=(--resolution="$resolution")
     # Experiment mode: the CPUs isolated with isolcpus=, as opensesame-rt-launch
     isolated=$(cat /sys/devices/system/cpu/isolated 2>/dev/null)
     [[ -n $isolated ]] && cmd=(taskset -c "$isolated" "${cmd[@]}")
@@ -318,6 +523,11 @@ run_once() {
         $LOG_IN_RAM && echo "W: no writable EXPDATA partition ($EXPDATA_DIR); logs in RAM, lost at power off"
         echo "Started:    $(date --iso-8601=seconds)"
         echo "Isolated CPUs: ${isolated:-none}"
+        if [[ -n $resolution ]]; then
+            echo "Resolution: $resolution, screen $XR_OUTPUT at $XR_CURRENT ${XR_CURRENT_RATE} Hz (session start: ${START_MODE:-?} ${START_RATE} Hz)"
+        else
+            echo "Resolution: as saved in the experiment (screen not switched)"
+        fi
         if (( RT_PRIORITY > 0 )); then
             if chrt -r "$RT_PRIORITY" true 2>/dev/null; then
                 cmd=(chrt -r "$RT_PRIORITY" "${cmd[@]}")
@@ -334,6 +544,7 @@ run_once() {
     (cd "$logdir" && "${cmd[@]}") >> "$output" 2>&1
     status=$?
     echo "Finished:   $(date --iso-8601=seconds), exit code $status" >> "$output"
+    [[ -n $resolution ]] && restore_mode 2>> "$output"
     sync
 
     case $status in
@@ -348,6 +559,15 @@ Log: $logfile"
 }
 
 xset s off -dpms s noblank
+
+# The screen mode as the session finds it; restored after every run
+if xrandr_query; then
+    START_MODE=$XR_CURRENT
+    START_RATE=$XR_CURRENT_RATE
+    NATIVE_MODE=${XR_PREFERRED:-$XR_CURRENT}
+else
+    echo "W: $XR_ERROR; experiments that list resolutions cannot run" >&2
+fi
 
 # At boot the EXPDATA mount (udev -> devjam-expdata-mount@.service) can
 # still be on its way; give it a few seconds before falling back to RAM.
@@ -372,17 +592,26 @@ while true; do
     fi
     name=$(basename "$exp" .osexp)
     TITLE="OpenSesame kiosk: $name"
+    if ! resolution_choices "$exp"; then
+        error_screen "$RES_ERROR"
+        continue
+    fi
     status_lines
 
     if [[ $SUBJECT == ask ]] || $after_run; then
         if [[ $SUBJECT == ask ]]; then
-            subject=$(operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" \
-                      "$(next_subject "$LOG_BASE/$name")")
+            values=$(operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" \
+                     "$(next_subject "$LOG_BASE/$name")" "$RES_CHOICES" "$RESOLUTION")
             code=$?
         else
-            operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" >/dev/null
+            values=$(operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" \
+                     "" "$RES_CHOICES" "$RESOLUTION")
             code=$?
         fi
+        subject=$(sed -n 's/^subject=//p' <<< "$values")
+        chosen=$(sed -n 's/^resolution=//p' <<< "$values")
+        # Kept for the next participant; only a value that was offered
+        [[ -n $chosen && " $RES_CHOICES " == *" $chosen "* ]] && RESOLUTION=$chosen
         case $code in
             0) ;;
             10) open_files; continue ;;
@@ -404,7 +633,7 @@ while true; do
         after_run=true
         continue
     fi
-    run_once "$exp" "$subject" "$logdir"
+    run_once "$exp" "$subject" "$logdir" "$RESOLUTION"
     status=$?
     ok=false
     [[ $status -eq 0 || $status -eq 3 ]] && ok=true

@@ -28,6 +28,8 @@ full-screen window shows:
   at power off";
 - the mounted USB sticks;
 - the subject number, prefilled with the next free one (`SUBJECT=ask`);
+- the resolution, when the experiment lists more than one that the screen
+  supports (see Resolution below);
 - the buttons **Start**, **Files** and **Power off**. Return presses
   Start; Escape does nothing.
 
@@ -36,8 +38,9 @@ The window is
 (PyQt6). It runs with `python3` when that has PyQt6 (python3-pyqt6, a dependency of
 the native runtime), else with the Python of the PsychoPy venv, which has
 its own PyQt6. Without either, or when it fails, the session falls back
-to `xmessage` with the same buttons (without the number field: the
-prefilled number is used).
+to `xmessage` with the same buttons (without the number field and the
+resolution list: the prefilled number and the default resolution are
+used).
 
 **Files** opens the file manager (`FILE_MANAGER`, pcmanfm-qt) in the log
 directory, to copy the logs to a USB stick; the session waits until it is
@@ -72,6 +75,35 @@ The first that applies: the kernel parameter `devjam.experiment=PATH`,
 or `~/Desktop`. No file, or more than one in a directory, gives the
 operator screen with Retry, Files and Power off.
 
+## Resolution
+
+An experiment can list the resolutions it has stimuli for in the
+experiment variable `devjam_resolutions` (in the script, as a line
+`set devjam_resolutions "1920x1080 3840x2160"`):
+
+- a list: the operator screen offers the resolutions of the list that the
+  screen supports (`xrandr`), in the order of the list. The default is the
+  screen's native (preferred) resolution when it is in the list, else the
+  first one; the choice is kept for the next participant. None supported:
+  the operator screen shows the error and the screen's modes.
+- `native`: the experiment runs at the screen's native resolution, without
+  a choice (for experiments that scale to any size, such as the AV sync
+  tester).
+- no variable: the experiment runs as saved and the screen is not switched
+  (as before 1.3.0).
+
+Before the run the session switches the screen to the chosen resolution
+(`xrandr --output <primary> --mode WxH`, with the refresh rate of the
+session start when the mode has it, else the highest) and passes
+`--resolution=WxH` to run_experiment (experiment-manager 4.1.0 or later),
+which sets the experiment's `width` and `height`. After the run it
+switches the screen back to the mode of the session start. Both are
+needed: the PsychoPy backend makes a fullscreen window as large as the
+screen, whatever the experiment's resolution, and OpenSesame draws in
+pixels from the centre, so an experiment at another resolution than the
+screen would be drawn too small or cut off. The output log records the
+resolution and the screen mode of every run.
+
 ## Runtime
 
 OpenSesame 4.1 has no working opensesamerun; the session uses
@@ -82,7 +114,9 @@ OpenSesame 4.1 has no working opensesamerun; the session uses
 - venv: `opensesamerun-psychopy` (devjam-science-opensesame-psychopy,
   the PsychoPy environment in /opt/psychopy).
 
-One of them must be installed. The experiment runs with `--fullscreen`,
+One of them must be installed; for experiments with `devjam_resolutions`
+it must have `--resolution` (experiment-manager 4.1.0 or later; the
+operator screen says so otherwise). The experiment runs with `--fullscreen`,
 at the real-time priority above (needs the rtprio limit of
 devjam-system-config-lowlatency) and, in experiment mode, on the isolated
 CPUs (`/sys/devices/system/cpu/isolated`), as opensesame-rt.service.
@@ -107,8 +141,8 @@ Both are unmounted when the device goes away (`BindsTo=`). Close the file
 manager before pulling a stick out: the session runs `sync` then, and FAT
 sticks are mounted with `flush`. Logs go to
 `EXPDATA_DIR/<experiment>/subject-N.csv`, with the run's output in
-`subject-N.output.log` (experiment, subject, priority, CPUs, command,
-exit code). A subject number that already has a log gets a date suffix.
+`subject-N.output.log` (experiment, subject, priority, CPUs, resolution
+and screen mode, command, exit code). A subject number that already has a log gets a date suffix.
 
 Without EXPDATA the logs go to `RAM_DIR`. In a live session that is the
 RAM overlay: the logs are lost at power off; the output log and the
