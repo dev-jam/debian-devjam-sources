@@ -1,0 +1,148 @@
+#!/bin/sh
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Mount helper of the OpenSesame kiosk, called by the units that
+# 90-devjam-kiosk-mount.rules starts:
+#   kiosk-mount expdata DEVICE   partition labelled EXPDATA on /media/expdata
+#                                (devjam-expdata-mount@.service); the logs go
+#                                to /media/expdata/opensesame
+#   kiosk-mount usb DEVICE       other USB partition on /media/usb/<label>
+#                                (devjam-usb-mount@.service), to copy logs
+#                                with the file manager
+#   kiosk-mount umount-expdata
+#   kiosk-mount umount-usb NAME  NAME: kernel name of the partition (sdc1)
+# Members of the group "users" (the live user) can write: FAT, exFAT and
+# NTFS have no owners, so gid= and umask= give the group write access. On
+# filesystems with owners only the EXPDATA log directory gets group "users"
+# and mode 2775; the rest is left alone. Partitions on the disk of the live
+# medium and partitions that are already mounted are skipped.
+
+set -e
+
+GROUP=users
+EXPDATA_MOUNTPOINT=/media/expdata
+EXPDATA_LOGDIR="$EXPDATA_MOUNTPOINT/opensesame"
+USB_BASE=/media/usb
+STATE=/run/devjam-kiosk-mount
+LIVE_MEDIUM=/run/live/medium
+
+usage() {
+    echo "usage: kiosk-mount expdata DEVICE | usb DEVICE | umount-expdata | umount-usb NAME" >&2
+    exit 2
+}
+
+# mount_fs DEVICE MOUNTPOINT: sets FSTYPE; returns 3 for a filesystem that
+# is not supported
+mount_fs() {
+    _gid=$(getent group "$GROUP" | cut -d: -f3)
+    if [ -z "$_gid" ]; then
+        echo "E: group $GROUP does not exist" >&2
+        exit 1
+    fi
+    FSTYPE=$(blkid -o value -s TYPE "$1" || true)
+    case "$FSTYPE" in
+        vfat)
+            # flush: write to the stick soon, in case it is pulled out
+            _type=vfat _opts="noatime,flush,gid=$_gid,umask=0002" ;;
+        exfat)
+            _type=exfat _opts="noatime,gid=$_gid,umask=0002" ;;
+        ntfs)
+            _type=ntfs3 _opts="noatime,gid=$_gid,umask=0002" ;;
+        ext2|ext3|ext4|xfs|btrfs|f2fs)
+            _type=$FSTYPE _opts=noatime ;;
+        *)
+            return 3 ;;
+    esac
+    mkdir -p "$2"
+    mount -t "$_type" -o "$_opts" "$1" "$2"
+}
+
+# disk_of DEVICE: kernel name of the whole disk (the device itself when it
+# has no partition table)
+disk_of() {
+    _disk=$(lsblk -no PKNAME "$1" 2>/dev/null | head -n 1)
+    echo "${_disk:-${1##*/}}"
+}
+
+umount_dir() {
+    sync
+    if mountpoint -q "$1"; then
+        # lazy: the device may already be gone
+        umount "$1" || umount -l "$1"
+    fi
+}
+
+case "${1:-}" in
+    expdata)
+        DEVICE=${2:-}
+        [ -n "$DEVICE" ] || usage
+        if mountpoint -q "$EXPDATA_MOUNTPOINT"; then
+            echo "W: $EXPDATA_MOUNTPOINT is already mounted; $DEVICE (also labelled EXPDATA) is not used" >&2
+            exit 0
+        fi
+        if ! mount_fs "$DEVICE" "$EXPDATA_MOUNTPOINT"; then
+            echo "E: $DEVICE: filesystem '${FSTYPE:-unknown}' not supported for EXPDATA" >&2
+            exit 1
+        fi
+        mkdir -p "$EXPDATA_LOGDIR"
+        case "$FSTYPE" in
+            vfat|exfat|ntfs) ;;
+            *)
+                chgrp "$GROUP" "$EXPDATA_LOGDIR"
+                chmod 2775 "$EXPDATA_LOGDIR"
+                ;;
+        esac
+        echo "$DEVICE ($FSTYPE) mounted on $EXPDATA_MOUNTPOINT, logs in $EXPDATA_LOGDIR"
+        ;;
+
+    usb)
+        DEVICE=${2:-}
+        [ -n "$DEVICE" ] || usage
+        NAME=${DEVICE##*/}
+        if findmnt -rn -S "$DEVICE" >/dev/null 2>&1; then
+            echo "$DEVICE is already mounted; skipped"
+            exit 0
+        fi
+        MEDIUM=$(findmnt -rn -o SOURCE "$LIVE_MEDIUM" 2>/dev/null || true)
+        if [ -n "$MEDIUM" ] && [ "$(disk_of "$MEDIUM")" = "$(disk_of "$DEVICE")" ]; then
+            echo "$DEVICE is on the disk of the live medium ($MEDIUM); skipped"
+            exit 0
+        fi
+        LABEL=$(blkid -o value -s LABEL "$DEVICE" || true)
+        DIR=$(printf '%s' "$LABEL" | tr -c 'A-Za-z0-9._-' '_')
+        case "$DIR" in
+            ''|.|..) DIR=$NAME ;;
+        esac
+        MOUNTPOINT="$USB_BASE/$DIR"
+        if mountpoint -q "$MOUNTPOINT" || [ -n "$(ls -A "$MOUNTPOINT" 2>/dev/null)" ]; then
+            MOUNTPOINT="$USB_BASE/$DIR-$NAME"
+        fi
+        if ! mount_fs "$DEVICE" "$MOUNTPOINT"; then
+            echo "$DEVICE: filesystem '${FSTYPE:-unknown}' not supported; not mounted"
+            rmdir "$MOUNTPOINT" 2>/dev/null || true
+            exit 0
+        fi
+        mkdir -p "$STATE"
+        echo "$MOUNTPOINT" > "$STATE/$NAME"
+        echo "$DEVICE ($FSTYPE) mounted on $MOUNTPOINT"
+        ;;
+
+    umount-expdata)
+        umount_dir "$EXPDATA_MOUNTPOINT"
+        ;;
+
+    umount-usb)
+        NAME=${2:-}
+        [ -n "$NAME" ] || usage
+        [ -f "$STATE/$NAME" ] || exit 0
+        MOUNTPOINT=$(cat "$STATE/$NAME")
+        umount_dir "$MOUNTPOINT"
+        rmdir "$MOUNTPOINT" 2>/dev/null || true
+        rm -f "$STATE/$NAME"
+        ;;
+
+    *)
+        usage
+        ;;
+esac

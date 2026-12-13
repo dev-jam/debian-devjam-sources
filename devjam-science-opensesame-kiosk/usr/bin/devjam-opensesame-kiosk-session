@@ -3,14 +3,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # X session of an OpenSesame kiosk (devjam-science-opensesame-kiosk). In a
-# Debian Live image without a display manager, live-config logs the live user in on tty1 and runs startx in a loop
-# (component 0140-xinit, only without a display manager); Xsession starts
-# this script as x-session-manager. It runs one OpenSesame experiment
-# fullscreen, participant after participant. The logs go to the partition
-# labelled EXPDATA when it is mounted (checked before every participant),
-# otherwise to the home directory, which in the live session is the RAM
-# overlay: lost at power off, and the end message says so. It does not
-# return on its own: live-config would start X again at once.
+# Debian Live image without a display manager, live-config logs the live
+# user in on tty1 and runs startx in a loop (component 0140-xinit); Xsession
+# starts this script as x-session-manager. It runs one OpenSesame
+# experiment fullscreen, participant after participant. It does not return
+# on its own: live-config would start X again at once.
+#
+# Before each participant (SUBJECT=ask) and after each run an operator
+# screen (opensesame_kiosk_screen.py, PyQt6) shows the result, where the logs
+# go and the mounted USB sticks, asks the subject number and offers Start,
+# Files (pcmanfm-qt, to copy logs to a USB stick) and Power off. The logs go
+# to the partition labelled EXPDATA when it is mounted, otherwise to the
+# home directory, which in the live session is the RAM overlay: lost at
+# power off, so Power off asks first.
 #
 # OpenSesame 4.1 has no working opensesamerun; run_experiment of the
 # Experiment Manager plugin takes its place, in one of two runtimes:
@@ -27,13 +32,14 @@ set -u
 
 CONF=/etc/devjam/opensesame-kiosk.conf
 EXPERIMENT=""
-SUBJECT="auto"
+SUBJECT="ask"
 END_ACTION="wait"
 RT_PRIORITY=40
 RUNTIME="auto"
 EXPDATA_DIR="/media/expdata/opensesame"
 EXPDATA_WAIT=5
 RAM_DIR="$HOME/opensesame"
+FILE_MANAGER="pcmanfm-qt"
 LOG_BASE=""
 LOG_IN_RAM=false
 
@@ -41,31 +47,32 @@ EXPERIMENT_DIRS=(/usr/share/devjam/experiments "$HOME/Desktop")
 RUN_MODULE="opensesame_plugins.experiment_manager.experiment_manager.run_experiment"
 NATIVE_FILE="/usr/lib/python3/dist-packages/opensesame_plugins/experiment_manager/experiment_manager/run_experiment.py"
 VENV_RUN="/usr/bin/opensesamerun-psychopy"
+SCREEN="/usr/share/devjam-science-opensesame-kiosk/opensesame_kiosk_screen.py"
+# Python with PyQt6 for the operator screen; empty: python3 when it has
+# PyQt6 (native runtime), else the PsychoPy venv (venv runtime)
+SCREEN_PYTHON=""
+VENV_PYTHON="/opt/psychopy/PsychoPy/.venv/bin/python"
+USB_BASE="/media/usb"
 FONT="12x24"
+
+# Shown on the operator screen
+TITLE="OpenSesame kiosk"
+LOCATION=""
+USB_LINE=""
+POWER_ERROR=""
 
 # shellcheck source=/dev/null
 [[ -r $CONF ]] && . "$CONF"
 
-# msg TEXT [xmessage options]: centered message; returns xmessage's status
-# (the value of the button, 0 after -timeout). Without a window manager the
-# keyboard goes to the window under the pointer, which X puts in the middle
-# of the screen; the buttons also work with the mouse.
-msg() {
-    local text=$1
-    shift
-    xmessage -center -fn "$FONT" "$@" "$text"
-}
-
-power_off() {
-    systemctl poweroff || sudo -n systemctl poweroff
-    sleep 30
-}
-
-# ask_retry TEXT: message with "Retry" and "Power off"; returns after Retry
-ask_retry() {
-    msg "$1" -buttons "Retry:0,Power off:2" -default Retry
-    [[ $? -eq 2 ]] && power_off
-}
+if [[ -z $SCREEN_PYTHON ]]; then
+    for p in python3 "$VENV_PYTHON"; do
+        if "$p" -I -c 'import PyQt6.QtWidgets' 2>/dev/null; then
+            SCREEN_PYTHON=$p
+            break
+        fi
+    done
+    [[ -n $SCREEN_PYTHON ]] || echo "W: no Python with PyQt6; the operator screen falls back to xmessage" >&2
+fi
 
 # Prints the experiment file; prints an error and returns 1 when there is
 # none or more than one
@@ -165,27 +172,132 @@ next_subject() {
     echo $((max + 1))
 }
 
-# run_once EXPERIMENT: one participant; sets RESULT (text for the message)
-# and returns the exit code of run_experiment
+# Sets LOG_BASE, LOCATION and USB_LINE for the operator screen; again
+# before every screen, because EXPDATA or a stick may be plugged in
+status_lines() {
+    local mounts
+    choose_log_base
+    if $LOG_IN_RAM; then
+        LOCATION="Logs in RAM ($LOG_BASE): LOST at power off. Connect the partition labelled EXPDATA, or copy them to a USB stick with Files."
+    else
+        LOCATION="Logs on EXPDATA: $LOG_BASE"
+    fi
+    mounts=$(findmnt -rn -o TARGET 2>/dev/null | grep "^$USB_BASE/" | paste -sd , - | sed 's/,/, /g')
+    USB_LINE="USB sticks: ${mounts:-none}"
+}
+
+# operator_screen BUTTONS DEFAULT TEXT [SUBJECT]: operator screen with TITLE,
+# LOCATION and USB_LINE. BUTTONS as for xmessage: "Start:0,Files:10".
+# Returns the code of the button; with SUBJECT a number field starts at
+# SUBJECT and the chosen number is printed. Falls back to xmessage (without
+# the number field) when the Qt screen cannot run.
+operator_screen() {
+    local buttons=$1 default=$2 text=$3 subject=${4:-} out rc code
+    local -a args=(--buttons "$buttons" --default "$default" --title "$TITLE"
+                   --text "$text" --location "$LOCATION" --usb "$USB_LINE")
+    $LOG_IN_RAM && args+=(--ram)
+    [[ -n $subject ]] && args+=(--subject "$subject")
+    if [[ -n $SCREEN_PYTHON ]]; then
+        out=$("$SCREEN_PYTHON" -I "$SCREEN" "${args[@]}")
+        rc=$?
+    else
+        out="" rc=127
+    fi
+    for code in $(tr ',' '\n' <<< "$buttons" | sed 's/.*://'); do
+        if [[ $rc == "$code" ]]; then
+            [[ -n $subject ]] && echo "${out:-$subject}"
+            return "$rc"
+        fi
+    done
+    [[ -n $SCREEN_PYTHON ]] && echo "W: $SCREEN failed (exit code $rc); using xmessage" >&2
+    xmessage -center -fn "$FONT" -buttons "$buttons" -default "$default" \
+        "$TITLE
+
+$text
+
+$LOCATION
+$USB_LINE${subject:+
+
+Subject: $subject}"
+    rc=$?
+    [[ -n $subject ]] && echo "$subject"
+    return "$rc"
+}
+
+# Opens the file manager in the log directory and waits until it is closed
+open_files() {
+    mkdir -p "$LOG_BASE" 2>/dev/null
+    if ! command -v "$FILE_MANAGER" >/dev/null 2>&1; then
+        operator_screen "OK:0" OK "No file manager: $FILE_MANAGER is not installed." >/dev/null
+        return
+    fi
+    # A private D-Bus session: the file manager runs as its own instance, so
+    # this returns when its last window is closed
+    if command -v dbus-run-session >/dev/null 2>&1; then
+        dbus-run-session -- "$FILE_MANAGER" "$LOG_BASE"
+    else
+        "$FILE_MANAGER" "$LOG_BASE"
+    fi
+    # Copies to a stick are on it before the stick is pulled out
+    sync
+}
+
+# Powers off; sets POWER_ERROR and returns 1 when that fails
+power_off_now() {
+    local err1 err2
+    sync
+    if err1=$(systemctl poweroff 2>&1); then
+        sleep 30
+        return 0
+    fi
+    if err2=$(sudo -n systemctl poweroff 2>&1); then
+        sleep 30
+        return 0
+    fi
+    POWER_ERROR="systemctl poweroff: ${err1:-failed}
+sudo -n systemctl poweroff: ${err2:-failed}"
+    echo "E: power off failed: $POWER_ERROR" >&2
+    return 1
+}
+
+# The Power off button: asks first when there are logs in RAM, shows the
+# error when powering off fails
+power_off() {
+    status_lines
+    if $LOG_IN_RAM && [[ -n $(find "$RAM_DIR" -type f -print -quit 2>/dev/null) ]]; then
+        operator_screen "Cancel:0,Files:10,Power off anyway:20" Cancel \
+            "Power off? The logs in RAM ($RAM_DIR) are lost at power off. Copy them to a USB stick with Files first." >/dev/null
+        case $? in
+            10) open_files; return ;;
+            20) ;;
+            *) return ;;
+        esac
+    fi
+    if ! power_off_now; then
+        status_lines
+        operator_screen "OK:0" OK "Power off failed:
+$POWER_ERROR" >/dev/null
+    fi
+}
+
+# error_screen TEXT: an error with Retry, Files and Power off
+error_screen() {
+    status_lines
+    operator_screen "Retry:0,Files:10,Power off:20" Retry "$1" >/dev/null
+    case $? in
+        10) open_files ;;
+        20) power_off ;;
+    esac
+}
+
+# run_once EXPERIMENT SUBJECT LOGDIR: one participant; sets RESULT (text
+# for the operator screen) and returns the exit code of run_experiment
 run_once() {
-    local exp=$1 name logdir subject logfile output isolated status runtime
+    local exp=$1 subject=$2 logdir=$3 logfile output isolated status runtime
     local -a cmd
 
-    name=$(basename "$exp" .osexp)
-    choose_log_base
-    logdir="$LOG_BASE/$name"
-    if ! mkdir -p "$logdir"; then
-        RESULT="Cannot create $logdir."
-        return 1
-    fi
-
-    if [[ $SUBJECT == auto ]]; then
-        subject=$(next_subject "$logdir")
-    else
-        subject=$SUBJECT
-    fi
     logfile="$logdir/subject-$subject.csv"
-    # A fixed subject number never overwrites an earlier log
+    # A subject number that already has a log never overwrites it
     [[ -e $logfile ]] && logfile="$logdir/subject-${subject}_$(date +%Y%m%d-%H%M%S).csv"
     output="${logfile%.csv}.output.log"
 
@@ -231,14 +343,7 @@ run_once() {
 See $output" ;;
     esac
     RESULT="$RESULT
-
-Experiment: $name
 Log: $logfile"
-    $LOG_IN_RAM && RESULT="$RESULT
-
-WARNING: no EXPDATA partition. The logs are in RAM and are LOST at
-power off. Connect the EXPDATA partition and copy them from
-$logdir."
     return "$status"
 }
 
@@ -251,32 +356,73 @@ for (( i = 0; i < EXPDATA_WAIT; i++ )); do
     sleep 1
 done
 
+RESULT="Ready."
+# SUBJECT=auto or a number: the first participant starts at once, as
+# before; the operator screen comes after a run
+after_run=false
+
 while true; do
     if ! exp=$(find_experiment 2>&1); then
-        ask_retry "$exp"
+        error_screen "$exp"
         continue
     fi
     if [[ ! -r $exp ]]; then
-        ask_retry "Experiment not found or not readable: $exp"
+        error_screen "Experiment not found or not readable: $exp"
         continue
     fi
+    name=$(basename "$exp" .osexp)
+    TITLE="OpenSesame kiosk: $name"
+    status_lines
 
-    RESULT=""
-    run_once "$exp"
+    if [[ $SUBJECT == ask ]] || $after_run; then
+        if [[ $SUBJECT == ask ]]; then
+            subject=$(operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" \
+                      "$(next_subject "$LOG_BASE/$name")")
+            code=$?
+        else
+            operator_screen "Start:0,Files:10,Power off:20" Start "$RESULT" >/dev/null
+            code=$?
+        fi
+        case $code in
+            0) ;;
+            10) open_files; continue ;;
+            20) power_off; continue ;;
+            *) continue ;;
+        esac
+        # EXPDATA may have been plugged in while the screen was open
+        status_lines
+    fi
+    case $SUBJECT in
+        ask) ;;
+        auto) subject=$(next_subject "$LOG_BASE/$name") ;;
+        *) subject=$SUBJECT ;;
+    esac
+
+    logdir="$LOG_BASE/$name"
+    if ! mkdir -p "$logdir"; then
+        RESULT="Cannot create $logdir."
+        after_run=true
+        continue
+    fi
+    run_once "$exp" "$subject" "$logdir"
     status=$?
     ok=false
     [[ $status -eq 0 || $status -eq 3 ]] && ok=true
 
+    after_run=true
     case $END_ACTION in
         restart)
-            $ok && continue
+            # next participant at once (SUBJECT=ask still shows the screen)
+            $ok && after_run=false
             ;;
         poweroff)
             # Never power off on its own with the logs in RAM
-            $ok && ! $LOG_IN_RAM && power_off
+            if $ok && ! $LOG_IN_RAM && ! power_off_now; then
+                RESULT="$RESULT
+
+Power off failed:
+$POWER_ERROR"
+            fi
             ;;
     esac
-    msg "$RESULT" -buttons "Next participant:0,Power off:2" \
-        -default "Next participant"
-    [[ $? -eq 2 ]] && power_off
 done

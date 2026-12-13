@@ -1,0 +1,8 @@
+# OpenSesame kiosk (devjam-science-opensesame-kiosk): mount partitions when
+# they appear (at boot or when plugged in later). Started from udev, so a
+# boot without them does not wait. After 60-persistent-storage.rules, which
+# sets ID_FS_LABEL, ID_FS_USAGE and ID_BUS.
+# - the partition labelled EXPDATA (any disk) on /media/expdata, for the logs
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="EXPDATA", TAG+="systemd", ENV{SYSTEMD_WANTS}+="devjam-expdata-mount@%k.service"
+# - every other filesystem on a USB disk on /media/usb/<label>, to copy logs
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="EXPDATA", TAG+="systemd", ENV{SYSTEMD_WANTS}+="devjam-usb-mount@%k.service"

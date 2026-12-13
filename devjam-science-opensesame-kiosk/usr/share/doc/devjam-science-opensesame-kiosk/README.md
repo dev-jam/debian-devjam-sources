@@ -18,6 +18,37 @@ there:
 The session does not end on its own: live-config would start X again at
 once.
 
+## Operator screen
+
+Before each participant (`SUBJECT=ask`, the default) and after each run a
+full-screen window shows:
+
+- the result of the last run and its log file;
+- where the logs go: green "Logs on EXPDATA", or red "Logs in RAM: LOST
+  at power off";
+- the mounted USB sticks;
+- the subject number, prefilled with the next free one (`SUBJECT=ask`);
+- the buttons **Start**, **Files** and **Power off**. Return presses
+  Start; Escape does nothing.
+
+The window is
+`/usr/share/devjam-science-opensesame-kiosk/opensesame_kiosk_screen.py`
+(PyQt6). It runs with `python3` when that has PyQt6 (python3-pyqt6, a dependency of
+the native runtime), else with the Python of the PsychoPy venv, which has
+its own PyQt6. Without either, or when it fails, the session falls back
+to `xmessage` with the same buttons (without the number field: the
+prefilled number is used).
+
+**Files** opens the file manager (`FILE_MANAGER`, pcmanfm-qt) in the log
+directory, to copy the logs to a USB stick; the session waits until it is
+closed and then runs `sync`. There is no window manager, so its window
+has no title bar: close it from its File menu.
+
+**Power off** asks first when there are logs in RAM ("Power off anyway",
+or Files to copy them). When powering off fails (`systemctl poweroff`,
+then `sudo -n systemctl poweroff`), the screen shows both error messages
+instead of continuing silently.
+
 ## Settings
 
 `/etc/devjam/opensesame-kiosk.conf` (read as shell code):
@@ -25,20 +56,21 @@ once.
 | Setting | Default | Meaning |
 |---|---|---|
 | `EXPERIMENT` | empty | experiment file (.osexp) |
-| `SUBJECT` | `auto` | subject number; `auto` counts up from the logs |
-| `END_ACTION` | `wait` | after a run: `wait` (message), `restart`, `poweroff` |
+| `SUBJECT` | `ask` | subject number: `ask` (operator screen), `auto` (next free, no screen), or a number |
+| `END_ACTION` | `wait` | after a run: `wait` (operator screen), `restart`, `poweroff` |
 | `RUNTIME` | `auto` | `native`, `venv`, or `auto` (native when installed) |
 | `RT_PRIORITY` | `40` | SCHED_RR priority; 0 = normal priority |
 | `EXPDATA_DIR` | `/media/expdata/opensesame` | log directory on EXPDATA |
 | `EXPDATA_WAIT` | `5` | seconds to wait for EXPDATA at start |
 | `RAM_DIR` | `$HOME/opensesame` | log directory without EXPDATA |
+| `FILE_MANAGER` | `pcmanfm-qt` | file manager of the Files button |
 
 ## Experiment
 
 The first that applies: the kernel parameter `devjam.experiment=PATH`,
 `EXPERIMENT`, or the only `.osexp` file in `/usr/share/devjam/experiments`
-or `~/Desktop`. No file, or more than one in a directory, gives a message
-with "Retry" and "Power off".
+or `~/Desktop`. No file, or more than one in a directory, gives the
+operator screen with Retry, Files and Power off.
 
 ## Runtime
 
@@ -55,19 +87,32 @@ at the real-time priority above (needs the rtprio limit of
 devjam-system-config-lowlatency) and, in experiment mode, on the isolated
 CPUs (`/sys/devices/system/cpu/isolated`), as opensesame-rt.service.
 
-## Logs
+## Logs and USB sticks
 
-A udev rule starts `devjam-expdata-mount@<device>.service` for a partition
-labelled `EXPDATA` (vfat, exfat, ntfs3, ext2/3/4, xfs, btrfs or f2fs). It
-is mounted on `/media/expdata`, writable for the group `users`, and
-unmounted when the device goes away. Logs go to
+The udev rule `90-devjam-kiosk-mount.rules` mounts partitions when they
+appear, through `/usr/libexec/devjam/kiosk-mount`, without udisks or
+polkit. Supported: vfat, exfat, ntfs (ntfs3), ext2/3/4, xfs, btrfs, f2fs;
+FAT, exFAT and NTFS get `gid=users,umask=0002`, so the group `users` can
+write.
+
+- A partition labelled `EXPDATA` (any disk):
+  `devjam-expdata-mount@<device>.service` mounts it on `/media/expdata`.
+- Every other filesystem on a USB disk:
+  `devjam-usb-mount@<device>.service` mounts it on `/media/usb/<label>`
+  (the kernel name without a label; `<label>-<device>` when the name is
+  taken). Partitions on the disk of the live medium and partitions that
+  are already mounted are skipped.
+
+Both are unmounted when the device goes away (`BindsTo=`). Close the file
+manager before pulling a stick out: the session runs `sync` then, and FAT
+sticks are mounted with `flush`. Logs go to
 `EXPDATA_DIR/<experiment>/subject-N.csv`, with the run's output in
 `subject-N.output.log` (experiment, subject, priority, CPUs, command,
 exit code). A subject number that already has a log gets a date suffix.
 
 Without EXPDATA the logs go to `RAM_DIR`. In a live session that is the
-RAM overlay: the logs are lost at power off, and the output log and the
-end message say so.
+RAM overlay: the logs are lost at power off; the output log and the
+operator screen say so.
 
 Exit codes of run_experiment: 0 finished, 1 error, 2 invalid arguments,
 3 aborted.

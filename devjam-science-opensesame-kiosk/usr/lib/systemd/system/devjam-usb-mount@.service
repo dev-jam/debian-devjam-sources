@@ -1,0 +1,15 @@
+# OpenSesame kiosk (devjam-science-opensesame-kiosk): started by
+# 90-devjam-kiosk-mount.rules with the kernel name of a USB partition (e.g.
+# sdc1). BindsTo stops it, and so unmounts, when the stick is pulled out;
+# close the file manager first (the session then runs sync).
+[Unit]
+Description=Mount the USB partition %I on /media/usb
+Documentation=file:///usr/share/doc/devjam-science-opensesame-kiosk/README.md
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/devjam/kiosk-mount usb /dev/%I
+ExecStop=/usr/libexec/devjam/kiosk-mount umount-usb %I

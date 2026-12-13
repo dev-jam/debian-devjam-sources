@@ -1,6 +1,7 @@
-# OpenSesame kiosk (devjam-science-opensesame-kiosk): started by 90-devjam-expdata.rules with the
-# kernel name of the partition labelled EXPDATA (e.g. sdb1). BindsTo stops
-# it, and so unmounts, when the device goes away.
+# OpenSesame kiosk (devjam-science-opensesame-kiosk): started by
+# 90-devjam-kiosk-mount.rules with the kernel name of the partition labelled
+# EXPDATA (e.g. sdb1). BindsTo stops it, and so unmounts, when the device
+# goes away.
 [Unit]
 Description=Mount the EXPDATA partition %I on /media/expdata
 Documentation=file:///usr/share/doc/devjam-science-opensesame-kiosk/README.md
@@ -10,5 +11,5 @@ After=dev-%i.device
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/libexec/devjam/expdata-mount /dev/%I
-ExecStop=/usr/libexec/devjam/expdata-mount --umount
+ExecStart=/usr/libexec/devjam/kiosk-mount expdata /dev/%I
+ExecStop=/usr/libexec/devjam/kiosk-mount umount-expdata
