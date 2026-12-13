@@ -1,3 +1,18 @@
+devjam-science-opensesame-kiosk (1.2.0) unstable; urgency=medium
+
+  * Operator screen (PyQt6) before and after each participant: subject
+    number (SUBJECT=ask, the new default), where the logs go, mounted
+    USB sticks, Start, Files and Power off; xmessage stays as fallback.
+  * Files opens pcmanfm-qt in the log directory and runs sync when it is
+    closed; Suggests pcmanfm-qt (its recommends add about 400
+    packages), Recommends dbus-daemon.
+  * Power off asks first with logs in RAM and shows the error when it
+    fails.
+  * Mount every other USB filesystem on /media/usb/<label> (kiosk-mount,
+    devjam-usb-mount@.service, 90-devjam-kiosk-mount.rules).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 13 Dec 2026 01:22:34 +0100
+
 devjam-science-opensesame-kiosk (1.1.0) unstable; urgency=medium
 
   * Add README.md (linked from the Documentation key of devjam-expdata-
