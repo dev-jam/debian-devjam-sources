@@ -1,3 +1,15 @@
+devjam-grub-tools (1.35.0) unstable; urgency=medium
+
+  * update-rescue-images moves from /usr/sbin to /usr/bin, and the desktop
+    entry follows. It is meant to be run by an ordinary user: it downloads
+    and checks the images as the calling user and only uses sudo for the
+    install step when the target is not writable (and not at all with
+    --root DIR on a writable directory). A user's PATH has no sbin, so
+    the command was not found without the full path. FHS 3.0 keeps sbin
+    for programs used exclusively by the system administrator.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 13 Dec 2026 03:15:00 +0100
+
 devjam-grub-tools (1.34.0) unstable; urgency=medium
 
   * update-rescue-images: new option --root DIR installs under DIR instead
