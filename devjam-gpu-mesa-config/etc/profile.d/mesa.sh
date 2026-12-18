@@ -1,4 +1,4 @@
-export INTEL_COMPUTE_CLASS=1
+# Mesa settings for the whole session, by devjam-gpu-mesa-config.
+# MPEG-4 Part 2 decoding in Mesa's VA-API driver (radeonsi, nouveau; not
+# Intel's iHD driver). Off by default in Mesa.
 export VAAPI_MPEG4_ENABLED=1
-export mesa_glthread=true
-#export INTEL_SIMD_DEBUG=fs2x8 # (uncomment for Intel Xe2 or newer)
