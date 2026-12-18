@@ -11,9 +11,8 @@ Package: devjam-gpu-x11-kwin-egl
 Architecture: all
 Depends: ${misc:Depends}
 Description: KWin on X11 composites with EGL
- A drop-in for KWin's X11 service (plasma-kwin_x11.service) that makes
- KWin use EGL instead of GLX (its default on X11) for compositing. It
- has no effect while compositing is off. Only KWin gets the setting; to
- leave vsync to the X server as well, install
- devjam-gpu-x11-xlibre-tearfree-plasma. Needs Plasma's systemd startup
- (the default).
+ Sets KWIN_OPENGL_INTERFACE=egl in /etc/profile.d, so that KWin uses EGL
+ instead of GLX (its default on X11) for compositing, however it is
+ started (Plasma's classic or systemd startup). Only KWin reads the
+ variable, and only while it composites. To leave vsync to the X server
+ as well, install devjam-gpu-x11-xlibre-tearfree-plasma.

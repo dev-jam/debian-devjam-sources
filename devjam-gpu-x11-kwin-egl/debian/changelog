@@ -1,3 +1,14 @@
+devjam-gpu-x11-kwin-egl (1.1.0) unstable; urgency=medium
+
+  * KWIN_OPENGL_INTERFACE=egl moves from the drop-in for
+    plasma-kwin_x11.service to /etc/profile.d/devjam-kwin-egl.sh. The
+    drop-in only applies with Plasma's systemd startup; with the classic
+    startup (startkderc: systemdBoot=false, as on hypno) KWin composited
+    with GLX. Only KWin reads the variable, so other programs are not
+    affected.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 04:15:00 +0100
+
 devjam-gpu-x11-kwin-egl (1.0.0) unstable; urgency=medium
 
   * Initial release: KWIN_OPENGL_INTERFACE=egl for KWin only, as a drop-in
