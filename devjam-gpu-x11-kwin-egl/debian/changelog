@@ -1,0 +1,9 @@
+devjam-gpu-x11-kwin-egl (1.0.0) unstable; urgency=medium
+
+  * Initial release: KWIN_OPENGL_INTERFACE=egl for KWin only, as a drop-in
+    for plasma-kwin_x11.service. It comes from
+    devjam-gpu-x11-xlibre-tearfree-plasma-egl 1.4.8, which set it in
+    /etc/profile.d for every program, together with unrelated settings
+    for Qt, GStreamer and Qt WebEngine.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 02:30:00 +0100

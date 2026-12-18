@@ -74,6 +74,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `devjam-gpu-x11-xlibre-vrr` | Variable refresh rate for the modesetting or amdgpu driver (not for lab timing) |
 | `devjam-gpu-x11-xlibre-asyncflip` | Async flips on secondary outputs for the modesetting or amdgpu driver |
 | `devjam-gpu-x11-xlibre-tearfree-plasma` | KWin leaves vsync to the X server's TearFree while it composites |
+| `devjam-gpu-x11-kwin-egl` | KWin composites with EGL instead of GLX |
 | `devjam-gpu-x11-xlibre-tearfree-plasma-egl` | XLibre TearFree configuration (Plasma, EGL) |
 | `devjam-x11-monitor-config` | X11 monitor configurations (e.g. display size) and a script to switch between them |
 
