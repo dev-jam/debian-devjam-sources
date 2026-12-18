@@ -1,3 +1,19 @@
+devjam-gpu-x11-xlibre-modesetting (1.1.0) unstable; urgency=medium
+
+  * Rename 20-devjam-modesetting.conf to 05-devjam-modesetting.conf, so
+    that the modesetting driver also wins on AMD.
+    xserver-xlibre-video-amdgpu (a dependency of xserver-xlibre-video-all)
+    ships /usr/share/X11/xorg.conf.d/10-amdgpu.conf with Driver "amdgpu".
+    XLibre adds the drivers of matching OutputClass sections in the order
+    the files are read (xf86platformBus.c, xf86OutputClassDriverList), the
+    first one becomes the device's driver (xf86AutoConfig.c) and a GPU
+    claimed by it is refused to the next (xf86ClaimPlatformSlot). With
+    20- the amdgpu DDX came first: on an AMD laptop with this package
+    installed, xrandr --listproviders showed the amdgpu provider. Intel is
+    not affected (the intel DDX ships no OutputClass file).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 13:00:00 +0100
+
 devjam-gpu-x11-xlibre-modesetting (1.0.3) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
