@@ -1,0 +1,14 @@
+devjam-gpu-x11-qt-egl (1.0.0) unstable; urgency=medium
+
+  * Initial release: QT_XCB_GL_INTEGRATION=xcb_egl and GST_GL_PLATFORM=egl
+    in /etc/profile.d, from devjam-gpu-x11-xlibre-tearfree-plasma-egl
+    1.4.8, with Qt WebEngine on ANGLE's EGL backend
+    (--use-gl=angle --use-angle=gl-egl) instead of ANGLE on Vulkan, which
+    crashed OpenSesame on an AMD Radeon 780M. Without an EGL backend for
+    ANGLE, Qt WebEngine aborts under xcb_egl; gl-egl works on Intel and
+    AMD. KWIN_OPENGL_INTERFACE is in devjam-gpu-x11-kwin-egl.
+  * Conflicts with devjam-gpu-x11-xlibre-tearfree-plasma-egl: with both,
+    its egl.sh is read after this file and puts Qt WebEngine back on
+    Vulkan.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 03:45:00 +0100

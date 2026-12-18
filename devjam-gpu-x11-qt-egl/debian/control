@@ -1,0 +1,23 @@
+Source: devjam-gpu-x11-qt-egl
+Section: x11
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-gpu-x11-qt-egl
+Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-qt-egl]
+
+Package: devjam-gpu-x11-qt-egl
+Architecture: all
+Depends: ${misc:Depends}
+Conflicts: devjam-gpu-x11-xlibre-tearfree-plasma-egl
+Description: Qt and GStreamer on X11 use EGL instead of GLX
+ Session-wide environment settings (/etc/profile.d) that make Qt's XCB
+ platform plugin and GStreamer's GL elements use EGL instead of GLX on
+ X11, and run Qt WebEngine with ANGLE on EGL, which it needs then. They
+ apply to every program started in the session. For KWin, install
+ devjam-gpu-x11-kwin-egl.
+ .
+ Successor of devjam-gpu-x11-xlibre-tearfree-plasma-egl, which ran Qt
+ WebEngine with ANGLE on Vulkan. Purge that package: after a plain
+ removal its /etc/profile.d/egl.sh stays and would still be read.
