@@ -11,10 +11,12 @@ Package: devjam-gpu-x11-xlibre-dmabuf
 Architecture: all
 Depends: ${misc:Depends}
 Recommends: xlibre
-Breaks: devjam-gpu-x11-xlibre-tearfree-amdgpu (<< 1.5-4),
- devjam-gpu-x11-xlibre-tearfree-modesetting (<< 1.6-4)
-Replaces: devjam-gpu-x11-xlibre-tearfree-amdgpu (<< 1.5-4),
- devjam-gpu-x11-xlibre-tearfree-modesetting (<< 1.6-4)
-Description: DMA-BUF support for the XLibre server
- Enables DMA-BUF support in the XLibre server. Recommended by the
- modesetting configuration package devjam-gpu-x11-xlibre-modesetting.
+Description: DMA-BUF modifier support in glamor of the X server
+ Sets the X server debug flag dmabuf_capable (ServerFlags, Option
+ "Debug"), which turns on DMA-BUF modifier support in glamor (DRI3
+ multi-plane buffers). Xorg leaves it off by default; turning it on by
+ default broke page flipping and presentation timing on some
+ Mesa/kernel/hardware combinations (xserver merge request 738). XLibre
+ 25.1 behaves like Xorg; XLibre 25.2 and later turn it on by default for
+ Intel, radeonsi, NVIDIA and zink, so there this package changes nothing
+ for those drivers. Recommended by devjam-gpu-x11-xlibre-modesetting.

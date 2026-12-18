@@ -67,7 +67,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `devjam-gpu-chromium-config` | GPU-related settings for Chromium |
 | `devjam-gpu-x11-gtk4-vulkan` | X11 / GTK4 / Vulkan settings |
 | `devjam-gpu-x11-synaptics-config` | X11 Synaptics touchpad configuration |
-| `devjam-gpu-x11-xlibre-dmabuf` | DMA-BUF support for the XLibre server |
+| `devjam-gpu-x11-xlibre-dmabuf` | DMA-BUF modifier support in glamor (X server debug flag) |
 | `devjam-gpu-x11-xlibre-modesetting` | Use the XLibre modesetting driver on Intel and AMD GPUs (TearFree is on by default) |
 | `devjam-gpu-x11-xlibre-amdgpu` | Use the amdgpu DDX on AMD GPUs with TearFree (conflicts with `devjam-gpu-x11-xlibre-modesetting`) |
 | `devjam-gpu-x11-xlibre-modesetting-atomic` | Atomic mode setting for the modesetting driver |
