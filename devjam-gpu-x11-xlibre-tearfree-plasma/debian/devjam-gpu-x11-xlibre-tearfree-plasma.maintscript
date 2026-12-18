@@ -1,0 +1,1 @@
+rm_conffile /etc/profile.d/kwin_env.sh 1.6.0~

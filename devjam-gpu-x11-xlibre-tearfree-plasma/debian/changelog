@@ -1,3 +1,23 @@
+devjam-gpu-x11-xlibre-tearfree-plasma (1.6.0) unstable; urgency=medium
+
+  * The KWin variables move from /etc/profile.d/kwin_env.sh, which put
+    them into every program of the session, to the drop-in for
+    plasma-kwin_x11.service, so only KWin gets them. rm_conffile removes
+    kwin_env.sh.
+  * Add vblank_mode=0 to that drop-in. KWin's EGL backend always asks for
+    swap interval 1 and ignores KWIN_X11_NO_SYNC_TO_VBLANK (GLX only), so
+    with KWIN_OPENGL_INTERFACE=egl KWin kept syncing to vblank. Mesa's
+    vblank_mode=0 limits the swap interval of KWin's EGL and GLX surfaces
+    to 0 (egl_dri2.c, dri_util.c).
+  * Drop KWIN_PERSISTENT_VBO=1 and KWIN_USE_BUFFER_AGE=1 (KWin's
+    defaults; only "0" changes something) and QSG_NO_VSYNC=1 (KWin on
+    X11 already sets swap interval 0 for its Qt Quick windows,
+    main_x11.cpp). Checked against KWin 6.3.6.
+  * The description says when the settings apply: only while KWin
+    composites, with GLX and EGL.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 02:30:00 +0100
+
 devjam-gpu-x11-xlibre-tearfree-plasma (1.5.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package

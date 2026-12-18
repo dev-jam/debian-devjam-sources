@@ -11,7 +11,11 @@ Package: devjam-gpu-x11-xlibre-tearfree-plasma
 Architecture: all
 Depends: ${misc:Depends}
 Recommends: xlibre
-Description: Let the X server handle vsync for KWin
- Disables sync to vblank in KWin and Qt Quick on X11, so the modesetting
- driver of XLibre (or a recent unreleased Xorg) handles vsync and
- TearFree instead.
+Description: Let the X server handle vsync while KWin composites
+ A drop-in for KWin's X11 service (plasma-kwin_x11.service) that keeps
+ KWin from syncing to vblank, so that the TearFree of the X server (the
+ modesetting driver of XLibre, or the amdgpu DDX) prevents tearing.
+ Works with both of KWin's backends, GLX and EGL (Mesa's vblank_mode=0
+ in KWin's environment), and only while KWin composites: compositing
+ can be switched on and off without removing the package. Needs
+ Plasma's systemd startup (the default) and Mesa (Intel, AMD).
