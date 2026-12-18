@@ -1,3 +1,22 @@
+devjam-gpu-x11-xlibre-tearfree-plasma (1.7.0) unstable; urgency=medium
+
+  * The settings no longer depend on Plasma's systemd startup. The drop-in
+    for plasma-kwin_x11.service of 1.6.0 only applies when Plasma starts
+    KWin through that service; with Plasma's classic startup
+    (startkderc: systemdBoot=false, as on hypno) KWin got none of the
+    settings.
+  * KWIN_X11_NO_SYNC_TO_VBLANK, KWIN_EXPLICIT_SYNC and
+    KWIN_USE_INTEL_SWAP_EVENT move to /etc/profile.d/devjam-kwin-tearfree.sh.
+    Only KWin reads them, so other programs are not affected, and KWin
+    gets them however it is started, also with kwin_x11 --replace.
+  * vblank_mode=0 moves to a Mesa driconf entry for the program kwin_x11
+    only (/usr/share/drirc.d/50-devjam-kwin.conf); in /etc/profile.d it
+    would turn off vsync in every GL program. Mesa takes vblank_mode from
+    driconf for EGL and GLX surfaces and matches the entry by program
+    name (Mesa 25.2.8: egl_dri2.c dri2_setup_swap_interval, xmlconfig.c).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 04:15:00 +0100
+
 devjam-gpu-x11-xlibre-tearfree-plasma (1.6.0) unstable; urgency=medium
 
   * The KWin variables move from /etc/profile.d/kwin_env.sh, which put
