@@ -10,7 +10,8 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-inte
 Package: devjam-gpu-intel-config
 Architecture: all
 Depends: ${misc:Depends}
-Description: Optimizations for the i915 Intel driver
- modprobe options for the i915 driver that enable GuC/HuC firmware
- loading, frame buffer compression, atomic (nuclear) page flips and
- DMC wakelock.
+Description: Vulkan video on Intel GPUs (Mesa ANV)
+ Turns on Vulkan video decoding and encoding in Mesa's Intel Vulkan
+ driver (ANV), which only offers it with the debug flags
+ ANV_DEBUG=video-decode,video-encode. Set in /etc/profile.d for the whole
+ session.

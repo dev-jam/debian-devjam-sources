@@ -62,7 +62,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | Package | Purpose |
 | --- | --- |
 | `devjam-gpu-mesa-config` | Mesa configuration (VA-API MPEG-4 decoding) |
-| `devjam-gpu-intel-config` | Intel GPU configuration |
+| `devjam-gpu-intel-config` | Vulkan video on Intel GPUs (Mesa ANV) |
 | `devjam-gpu-brave-config` | GPU-related settings for Brave |
 | `devjam-gpu-chromium-config` | GPU-related settings for Chromium |
 | `devjam-gpu-x11-gtk4-vulkan` | X11 / GTK4 / Vulkan settings |

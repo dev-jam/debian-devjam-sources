@@ -1,3 +1,21 @@
+devjam-gpu-intel-config (1.2.0) unstable; urgency=medium
+
+  * Drop the i915 module options (/usr/lib/modprobe.d/i915.conf). Checked
+    against Linux 6.12: enable_guc=3 is the default from Raptor Lake-S
+    and Alder Lake-P on, while Intel deliberately uses less on older
+    platforms; enable_fbc=1 is the default from Broadwell (display
+    version 9) on; nuclear_pageflip=1 only matters before G4X;
+    enable_dmc_wl=1 only matters from display version 20 on, where it is
+    off by default. All four are "unsafe" parameters that taint the
+    kernel. The update-initramfs trigger stays for this upgrade, so the
+    initramfs loses the options too.
+  * Add /etc/profile.d/devjam-anv-video.sh with
+    ANV_DEBUG=video-decode,video-encode, moved from devjam-gpu-mesa-config
+    (vulkan-video-on.sh): it only concerns Mesa's Intel Vulkan driver,
+    which still offers Vulkan video only with these flags (Mesa 25.2).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 02:40:00 +0100
+
 devjam-gpu-intel-config (1.1.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
