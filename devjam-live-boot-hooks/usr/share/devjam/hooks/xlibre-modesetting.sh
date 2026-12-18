@@ -11,8 +11,15 @@
 mkdir -p /etc/X11/xorg.conf.d
 
 ## Use the modesetting driver instead of an installed intel or amdgpu DDX
+# Written to /usr/share/X11/xorg.conf.d as 05-, like the package: the
+# amdgpu DDX ships 10-amdgpu.conf there with Driver "amdgpu", XLibre reads
+# that directory before /etc/X11/xorg.conf.d and the first matching
+# OutputClass driver claims the GPU. As /etc/X11/xorg.conf.d/20-... the
+# amdgpu DDX still won on AMD. The old file is removed (persistence).
 
-cat > /etc/X11/xorg.conf.d/20-devjam-modesetting.conf << !
+rm -f /etc/X11/xorg.conf.d/20-devjam-modesetting.conf
+mkdir -p /usr/share/X11/xorg.conf.d
+cat > /usr/share/X11/xorg.conf.d/05-devjam-modesetting.conf << !
 Section "OutputClass"
     Identifier  "devjam modesetting"
     MatchDriver "i915|xe|amdgpu"

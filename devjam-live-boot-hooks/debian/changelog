@@ -1,3 +1,20 @@
+devjam-live-boot-hooks (1.23.0) unstable; urgency=medium
+
+  * xlibre-modesetting.sh (also used by xlibre-modesetting-vrr.sh): write
+    the OutputClass section that selects the modesetting driver to
+    /usr/share/X11/xorg.conf.d/05-devjam-modesetting.conf instead of
+    /etc/X11/xorg.conf.d/20-devjam-modesetting.conf, the same file as
+    devjam-gpu-x11-xlibre-modesetting 1.1.0. The image has the amdgpu
+    DDX (xserver-xlibre-video-all), whose 10-amdgpu.conf in
+    /usr/share/X11/xorg.conf.d is read before /etc/X11/xorg.conf.d, and
+    the first matching OutputClass driver claims the GPU, so on AMD the
+    default boot entry got the amdgpu DDX instead of modesetting (the
+    same mechanism as seen with the package on an installed AMD laptop;
+    the live entry itself was not booted to check). The old file is
+    removed, for images with persistence.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 13:00:00 +0100
+
 devjam-live-boot-hooks (1.22.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package
