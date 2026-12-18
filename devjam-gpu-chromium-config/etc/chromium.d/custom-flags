@@ -1,11 +1,14 @@
 # A set of command line flags that we want to set by default.
+# Chromium honours only one --enable-features switch, so every feature is
+# in the one list below.
 
 # --- Platform backend (X11 / Wayland auto) ---
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
   --ozone-platform-hint=auto \
   --ignore-gpu-blocklist"
 
-# --- Video Acceleration / VAAPI / HEVC / VP9 ---
+# --- Features: video acceleration (VA-API, HEVC, VP9), canvas,
+#     Vulkan/ANGLE backend, screenshots and dark mode ---
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
   --enable-features=\
 VaapiIgnoreDriverChecks,\
@@ -19,7 +22,13 @@ AcceleratedVideoEncoder,\
 AcceleratedVideoDecodeLinuxGL,\
 AcceleratedVideoDecodeLinuxZeroCopyGL,\
 UseMultiPlaneFormatForHardwareVideo,\
-CanvasOopRasterization"
+CanvasOopRasterization,\
+Vulkan,\
+DefaultANGLEVulkan,\
+VulkanFromANGLE,\
+DesktopScreenshots,\
+SharingDesktopScreenshotsEdit,\
+WebUIDarkMode"
 
 # --- Rasterization / Canvas / GPU rendering ---
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
@@ -28,10 +37,6 @@ export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
   --canvas-oop-rasterization \
   --enable-accelerated-2d-canvas \
   --enable-parallel-downloading"
-
-# --- Vulkan / ANGLE backend ---
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
-  --enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE"
 
 # --- Memory Buffers / Overlays / Zero-copy ---
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
@@ -42,7 +47,6 @@ export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
   --enable-hardware-overlays \
   --video-capture-use-gpu-memory-buffer"
 
-# --- Screenshots / UI enhancements ---
+# --- UI ---
 export CHROMIUM_FLAGS="$CHROMIUM_FLAGS \
-  --enable-features=DesktopScreenshots,SharingDesktopScreenshotsEdit,WebUIDarkMode \
   --enable-font-antialiasing"

@@ -1,3 +1,14 @@
+devjam-gpu-chromium-config (1.4.0) unstable; urgency=medium
+
+  * custom-flags: put all features into one --enable-features switch.
+    Chromium honours only one such switch, so of the three lists only one
+    was in force (the VA-API, Vulkan/ANGLE or the screenshot and dark mode
+    features); now all 18 are. The other switches are unchanged. This
+    really turns on the Vulkan/ANGLE backend for the first time, so check
+    chrome://gpu after the upgrade.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Fri, 18 Dec 2026 02:00:00 +0100
+
 devjam-gpu-chromium-config (1.3.8) unstable; urgency=medium
 
   * debian/install: drop "usr", a directory that is not in git (only an
