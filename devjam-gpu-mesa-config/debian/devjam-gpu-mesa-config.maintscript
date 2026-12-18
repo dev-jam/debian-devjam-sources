@@ -1,1 +1,1 @@
-rm_conffile /etc/profile.d/vulkan-video-on.sh 1.4.0~
+rm_conffile /etc/profile.d/vulkan-video-on.sh 1.5.0~
