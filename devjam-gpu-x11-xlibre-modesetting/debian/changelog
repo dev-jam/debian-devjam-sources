@@ -1,3 +1,15 @@
+devjam-gpu-x11-xlibre-modesetting (1.1.1) unstable; urgency=medium
+
+  * Drop devjam-gpu-x11-xlibre-dmabuf from Recommends; that package is
+    removed. XLibre turns dmabuf_capable on by default for Intel (all
+    25.1 releases) and radeonsi (25.1.10 and later). The installed files
+    are unchanged.
+  * Note on 1.1.0: that 20-devjam-modesetting.conf lost to 10-amdgpu.conf
+    on AMD follows from the XLibre source; it was not confirmed by a test.
+    That modesetting is used with 05-devjam-modesetting.conf was.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 23 Dec 2026 22:30:00 +0100
+
 devjam-gpu-x11-xlibre-modesetting (1.1.0) unstable; urgency=medium
 
   * Rename 20-devjam-modesetting.conf to 05-devjam-modesetting.conf, so

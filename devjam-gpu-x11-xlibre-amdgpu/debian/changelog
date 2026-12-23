@@ -1,3 +1,12 @@
+devjam-gpu-x11-xlibre-amdgpu (1.1.3) unstable; urgency=medium
+
+  * Drop devjam-gpu-x11-xlibre-dmabuf from Recommends; that package is
+    removed. XLibre turns dmabuf_capable on by default for Intel (all
+    25.1 releases) and radeonsi (25.1.10 and later). The installed files
+    are unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 23 Dec 2026 22:30:00 +0100
+
 devjam-gpu-x11-xlibre-amdgpu (1.1.2) unstable; urgency=medium
 
   * Convert from a dpkg-deb tree (DEBIAN/) to a native source package

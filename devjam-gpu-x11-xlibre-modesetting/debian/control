@@ -10,7 +10,7 @@ Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-gpu-x11-
 Package: devjam-gpu-x11-xlibre-modesetting
 Architecture: all
 Depends: ${misc:Depends}
-Recommends: xlibre, devjam-gpu-x11-xlibre-dmabuf
+Recommends: xlibre
 Description: Use the modesetting driver of XLibre on Intel and AMD GPUs
  X11 OutputClass section that selects the built-in modesetting driver
  for GPUs on the i915, xe and amdgpu kernel drivers, instead of the

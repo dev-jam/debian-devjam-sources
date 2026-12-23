@@ -11,7 +11,7 @@ Package: devjam-gpu-x11-xlibre-amdgpu
 Architecture: all
 Depends: ${misc:Depends},
  xserver-xlibre-video-amdgpu | xserver-xorg-video-amdgpu
-Recommends: xlibre, devjam-gpu-x11-xlibre-dmabuf
+Recommends: xlibre
 Conflicts: devjam-gpu-x11-xlibre-modesetting
 Description: Use the amdgpu DDX of XLibre on AMD GPUs
  X11 OutputClass section that selects the amdgpu DDX for GPUs on the
