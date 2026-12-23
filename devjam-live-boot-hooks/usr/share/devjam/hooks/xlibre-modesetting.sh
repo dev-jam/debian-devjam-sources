@@ -2,38 +2,42 @@
 # Copyright (C) 2022-2026 Bob Rosbag <mail@bobrosbag.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-### XLibre modesetting
-# Same OutputClass sections as the devjam-gpu-x11-xlibre-modesetting,
-# -modesetting-atomic and devjam-gpu-x11-xlibre-asyncflip packages, which
-# are not installed in the live image.
-# TearFree is on by default in the modesetting driver of XLibre.
+### XLibre on the free GPU drivers: modesetting on Intel, amdgpu on AMD
+# Same OutputClass sections as the devjam-gpu-x11-xlibre-modesetting
+# (Intel only here), -amdgpu (TearFree only here) and -asyncflip packages,
+# which are not installed in the live image.
 
 mkdir -p /etc/X11/xorg.conf.d
 
-## Use the modesetting driver instead of an installed intel or amdgpu DDX
-# Written to /usr/share/X11/xorg.conf.d as 05-, like the package: the
-# amdgpu DDX ships 10-amdgpu.conf there with Driver "amdgpu", XLibre reads
-# that directory before /etc/X11/xorg.conf.d and the first matching
-# OutputClass driver claims the GPU. As /etc/X11/xorg.conf.d/20-... the
-# amdgpu DDX still won on AMD. The old file is removed (persistence).
+## Files of earlier versions of this hook (images with persistence)
 
-rm -f /etc/X11/xorg.conf.d/20-devjam-modesetting.conf
+rm -f /etc/X11/xorg.conf.d/20-devjam-modesetting.conf \
+	/etc/X11/xorg.conf.d/30-devjam-modesetting-atomic.conf
+
+## Intel: the modesetting driver instead of an installed intel DDX
+# TearFree is on by default in the modesetting driver of XLibre.
+#
+# AMD is left out on purpose: the amdgpu DDX ships 10-amdgpu.conf in
+# /usr/share/X11/xorg.conf.d, so XLibre picks amdgpu by itself. A section
+# in this file for amdgpu would be read earlier and force modesetting.
+
 mkdir -p /usr/share/X11/xorg.conf.d
 cat > /usr/share/X11/xorg.conf.d/05-devjam-modesetting.conf << !
 Section "OutputClass"
     Identifier  "devjam modesetting"
-    MatchDriver "i915|xe|amdgpu"
+    MatchDriver "i915|xe"
     Driver      "modesetting"
 EndSection
 !
 
-## Atomic modesetting (default: off)
+## AMD: TearFree on for all outputs
+# The amdgpu DDX defaults to "auto", which is off on a single monitor.
 
-cat > /etc/X11/xorg.conf.d/30-devjam-modesetting-atomic.conf << !
+cat > /etc/X11/xorg.conf.d/30-devjam-amdgpu-tearfree.conf << !
 Section "OutputClass"
-    Identifier  "devjam modesetting atomic"
-    MatchDriver "i915|xe|amdgpu"
-    Option      "Atomic" "true"
+    Identifier  "devjam amdgpu tearfree"
+    MatchDriver "amdgpu"
+    Option      "TearFree" "true"
 EndSection
 !
 

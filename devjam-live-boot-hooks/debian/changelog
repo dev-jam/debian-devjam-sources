@@ -1,3 +1,18 @@
+devjam-live-boot-hooks (1.24.0) unstable; urgency=medium
+
+  * xlibre-modesetting.sh (also used by xlibre-modesetting-vrr.sh):
+    - Force the modesetting driver on Intel only (i915, xe). On AMD XLibre
+      picks the amdgpu DDX by itself again, through the 10-amdgpu.conf of
+      xserver-xlibre-video-amdgpu; 1.23.0 forced modesetting there.
+    - Turn on TearFree for AMD (30-devjam-amdgpu-tearfree.conf): the
+      default of the amdgpu DDX is "auto", off on a single monitor.
+    - No longer turn on Atomic: it is off by default in the modesetting
+      driver and experimental, and TearFree and AsyncFlipSecondaries work
+      without it. The old file is removed, for images with persistence.
+  * debian/control: describe the drivers per GPU.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 23 Dec 2026 22:30:00 +0100
+
 devjam-live-boot-hooks (1.23.0) unstable; urgency=medium
 
   * xlibre-modesetting.sh (also used by xlibre-modesetting-vrr.sh): write

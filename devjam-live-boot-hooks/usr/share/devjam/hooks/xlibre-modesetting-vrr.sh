@@ -2,7 +2,7 @@
 # Copyright (C) 2022-2026 Bob Rosbag <mail@bobrosbag.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-### XLibre modesetting with variable refresh rate
+### XLibre on the free GPU drivers with variable refresh rate
 # xlibre-modesetting.sh plus the OutputClass section of the
 # devjam-gpu-x11-xlibre-vrr package. Not for experiments that need a fixed
 # refresh rate.
