@@ -1,3 +1,12 @@
+devjam-sensors-asus-z790-plus-wifi (1.0.9) unstable; urgency=medium
+
+  * Suggest devjam-sensors-cautes, which applies the labels and ignored
+    sensors of this package to the Cautes Flatpak.
+  * debian/control, debian/copyright: the repository is now called
+    debian-devjam-sources. The installed files are unchanged.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Thu, 24 Dec 2026 14:18:56 +0100
+
 devjam-sensors-asus-z790-plus-wifi (1.0.8) unstable; urgency=medium
 
   * debian/install: drop "usr", a directory that is not in git (only an
