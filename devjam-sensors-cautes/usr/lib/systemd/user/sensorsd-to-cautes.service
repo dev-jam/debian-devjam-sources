@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply the labels and ignores of /etc/sensors.d to Cautes
+# Only for users who have started the Cautes Flatpak.
+ConditionPathIsDirectory=%h/.var/app/com.leinardi.Cautes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sensorsd-to-cautes --write
+
+[Install]
+WantedBy=default.target

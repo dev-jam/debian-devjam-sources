@@ -1,0 +1,14 @@
+devjam-sensors-cautes (1.0.0) unstable; urgency=medium
+
+  * New package: sensorsd-to-cautes puts the labels and ignored sensors of
+    /etc/sensors.d into the settings of the Cautes Flatpak, which reads
+    /sys itself and does not use libsensors. The settings file cannot be
+    shipped: it is in the home directory, Cautes writes to it, and the
+    device paths of NVMe disks differ per machine and can change.
+  * A user service runs it at login, only when the user has started Cautes
+    before.
+  * The last conversion is kept in
+    ~/.local/state/devjam/sensorsd-to-cautes.json, so that changes made in
+    Cautes stay and statements removed from /etc/sensors.d disappear.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Thu, 24 Dec 2026 14:18:56 +0100

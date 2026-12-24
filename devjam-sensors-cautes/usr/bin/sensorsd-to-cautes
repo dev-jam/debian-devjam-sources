@@ -1,0 +1,325 @@
+#!/usr/bin/python3
+# Copyright (C) 2026 Bob Rosbag <mail@bobrosbag.nl>
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Apply the labels and ignores of /etc/sensors.d to Cautes.
+
+Cautes reads the hwmon files in /sys itself and does not know
+sensors.conf(5). This command takes the "label" and "ignore" statements of
+the config files, looks up the matching sensors of this machine and puts
+the names and hidden sensors in the settings file of the Cautes Flatpak.
+
+  compute  cannot be converted, Cautes always shows the raw value. The name
+           of such a sensor gets a suffix as a reminder, such as "+5V (x5)".
+  set      needs no conversion, "sensors -s" writes the limits to the chip.
+
+Changes made in Cautes itself (names, hidden sensors, pins) are kept; the
+config files win only for a statement that changed since the last run.
+
+Without --write the result is only printed.
+"""
+
+import argparse
+import fnmatch
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+APP = "com.leinardi.Cautes"
+APP_DIR = Path.home() / ".var/app" / APP
+CONFIG_DIR = Path("/etc/sensors.d")
+STATE = (
+    Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    / "devjam/sensorsd-to-cautes.json"
+)
+CHANNEL = re.compile(r"(temp|fan|in|curr|power)(\d+)_")
+ID_KEYS = ("driver", "device", "channel")
+FIELDS = ("name", "hidden")
+
+
+def parse_config(path):
+    """Yield (chip patterns, keyword, arguments) of label, ignore, compute."""
+    patterns = []
+    text = path.read_text(encoding="utf-8").replace("\\\n", " ")
+    for number, line in enumerate(text.splitlines(), 1):
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError as error:
+            sys.exit(f"{path}:{number}: {error}")
+        if not words:
+            continue
+        if words[0] == "chip":
+            patterns = words[1:]
+        elif words[0] in ("label", "ignore", "compute") and len(words) > 1:
+            yield patterns, words[0], words[1:]
+
+
+def chip_name(driver, device):
+    """Return the libsensors name of a chip, such as nct6798-isa-0290."""
+    parts = device.split("/")
+    for index in range(len(parts) - 1, 0, -1):
+        part = parts[index]
+        if m := re.fullmatch(
+            r"([0-9a-f]{4}):([0-9a-f]{2}):([0-9a-f]{2})\.([0-7])", part
+        ):
+            address = (
+                int(m[1], 16) << 16
+                | int(m[2], 16) << 8
+                | int(m[3], 16) << 3
+                | int(m[4])
+            )
+            return f"{driver}-pci-{address:04x}"
+        if m := re.fullmatch(r"(\d+)-([0-9a-f]{4})", part):
+            return f"{driver}-i2c-{m[1]}-{int(m[2], 16):02x}"
+        if parts[index - 1] == "platform":
+            m = re.search(r"\.(\d+)$", part)
+            return f"{driver}-isa-{int(m[1]) if m else 0:04x}"
+    return f"{driver}-virtual-0"
+
+
+def read_devices(sysfs):
+    """Yield (driver, device path, channels) as Cautes identifies them."""
+    root = os.path.realpath(sysfs)
+    base = Path(root, "class/hwmon")
+    if not base.is_dir():
+        return
+    for hwmon in base.iterdir():
+        try:
+            driver = (hwmon / "name").read_text(encoding="utf-8").strip()
+            files = os.listdir(hwmon)
+        except OSError:
+            continue
+        if os.path.islink(hwmon / "device"):
+            device = os.path.realpath(hwmon / "device")
+        else:
+            device = os.path.dirname(os.path.realpath(hwmon)).removesuffix("/hwmon")
+        channels = {m[1] + m[2] for name in files if (m := CHANNEL.match(name))}
+        yield driver, "/sys" + device.removeprefix(root), channels
+
+
+def compute_suffix(arguments):
+    """Describe how to get the real value from the raw one."""
+    expression = " ".join(arguments).split(",")[0].replace(" ", "")
+    m = re.fullmatch(r"@\*([\d.]+)|([\d.]+)\*@", expression)
+    return f" (x{m[1] or m[2]})" if m else " (raw)"
+
+
+def convert(config_files, sysfs):
+    """Return {(driver, device, channel): {"name": ...} or {"hidden": True}}."""
+    statements = [s for path in config_files for s in parse_config(path)]
+    result = {}
+    for driver, device, channels in read_devices(sysfs):
+        chip = chip_name(driver, device)
+        names, suffixes, hidden = {}, {}, set()
+        for patterns, keyword, arguments in statements:
+            feature = arguments[0]
+            if feature not in channels or not any(
+                fnmatch.fnmatchcase(chip, pattern) for pattern in patterns
+            ):
+                continue
+            if keyword == "label" and len(arguments) > 1:
+                names[feature] = arguments[1].strip()
+            elif keyword == "compute":
+                suffixes[feature] = compute_suffix(arguments[1:])
+            elif keyword == "ignore":
+                hidden.add(feature)
+        for channel in hidden | names.keys() | suffixes.keys():
+            if channel in hidden:
+                entry = {"hidden": True}
+            else:
+                name = names.get(channel) or channel
+                entry = {"name": name + suffixes.get(channel, "")}
+            result[driver, device, channel] = entry
+    return result
+
+
+def merge(current, previous, converted):
+    """Merge per sensor and field: what is in Cautes, what the last run wrote
+    and what the config files say now."""
+    result = {}
+    for identity in current.keys() | converted.keys():
+        entry = {}
+        for field in FIELDS:
+            mine = current.get(identity, {}).get(field)
+            old = previous.get(identity, {}).get(field)
+            new = converted.get(identity, {}).get(field)
+            # An unchanged statement leaves the choice to the user, and a
+            # removed one only takes back what the last run wrote.
+            value = mine if new == old or (new is None and mine != old) else new
+            if value:
+                entry[field] = value
+        if entry:
+            result[identity] = entry
+    return result
+
+
+def to_entries(sensors):
+    """Return the sensors as a list of dicts, in a stable order."""
+
+    def key(identity):
+        driver, device, channel = identity
+        m = re.fullmatch(r"(\D*)(\d*)", channel)
+        return driver, device, m[1] if m else channel, int(m[2] or 0) if m else 0
+
+    return [
+        dict(zip(ID_KEYS, identity)) | sensors[identity]
+        for identity in sorted(sensors, key=key)
+    ]
+
+
+def from_entries(entries):
+    return {
+        tuple(entry[k] for k in ID_KEYS): {k: entry[k] for k in FIELDS if entry.get(k)}
+        for entry in entries
+    }
+
+
+def quote(text):
+    # A JSON string without surrogate escapes is a valid TOML basic string.
+    return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
+
+
+def to_toml(settings):
+    def identity(table):
+        return [f"{k} = {quote(table[k])}" for k in ID_KEYS]
+
+    lines = ["format = 1"]
+    for pin in settings["pins"]:
+        lines += ["", "[[pins]]", *identity(pin)]
+    if settings["derived"]:
+        lines += ["", "[derived]"]
+        lines += [
+            f"{k} = {{ {', '.join(identity(settings['derived'][k]))} }}"
+            for k in ("current", "voltage")
+        ]
+    for entry in settings["sensor"]:
+        lines += ["", "[[sensor]]", *identity(entry)]
+        if "name" in entry:
+            lines.append(f"name = {quote(entry['name'])}")
+        if entry.get("hidden"):
+            lines.append("hidden = true")
+    return "\n".join(lines) + "\n"
+
+
+def read_settings(path):
+    """Return the settings of Cautes, with every part present."""
+    data = {"format": 1}
+    if path.exists():
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            sys.exit(f"{path} is not valid, nothing changed: {error}")
+        if data.get("format") != 1:
+            sys.exit(f"{path} has an unknown format, nothing changed.")
+    return {
+        "pins": data.get("pins", []),
+        "derived": data.get("derived"),
+        "sensor": to_entries(from_entries(data.get("sensor", []))),
+    }
+
+
+def read_state(path):
+    try:
+        return from_entries(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def cautes_runs():
+    try:
+        result = subprocess.run(
+            ["flatpak", "ps", "--columns=application"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return False
+    return APP in result.stdout.split()
+
+
+def replace_file(path, text):
+    """Write a file atomically."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as file:
+        file.write(text)
+    os.chmod(file.name, 0o644)
+    os.replace(file.name, path)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "config",
+        nargs="*",
+        type=Path,
+        help=f"config files (default: all files in {CONFIG_DIR})",
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="change the settings of Cautes"
+    )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="let the config files win over names and hidden sensors changed in Cautes",
+    )
+    # For tests.
+    parser.add_argument("--output", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--state", type=Path, default=STATE, help=argparse.SUPPRESS)
+    parser.add_argument("--sysfs", default="/sys", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+
+    output = args.output or APP_DIR / "config/cautes/sensors.toml"
+    if args.write and not args.output and not APP_DIR.is_dir():
+        sys.exit(f"{APP_DIR} does not exist: start Cautes once first.")
+
+    # The same files as libsensors reads there.
+    config = args.config or sorted(
+        p for p in CONFIG_DIR.glob("*") if p.is_file() and not p.name.startswith(".")
+    )
+    converted = convert(config, args.sysfs)
+    previous = {} if args.reset else read_state(args.state)
+    old = read_settings(output)
+    sensors = merge(from_entries(old["sensor"]), previous, converted)
+    new = {
+        # Cautes never pins a hidden sensor.
+        "pins": [
+            pin
+            for pin in old["pins"]
+            if not sensors.get(tuple(pin[k] for k in ID_KEYS), {}).get("hidden")
+        ],
+        "derived": old["derived"],
+        "sensor": to_entries(sensors),
+    }
+
+    if not args.write:
+        print(to_toml(new), end="")
+        return
+    if new == old:
+        print(f"Already up to date: {output}")
+    else:
+        # Cautes reads the file only when it starts, and a change made in it
+        # would overwrite the new file.
+        if cautes_runs():
+            sys.exit("Cautes is running: quit it (also in the system tray) first.")
+        if output.exists():
+            shutil.copy2(output, output.with_name(output.name + ".bak"))
+        replace_file(output, to_toml(new))
+        print(f"Written: {output}")
+    replace_file(args.state, json.dumps(to_entries(converted), indent=1) + "\n")
+    hidden = sum(1 for entry in converted.values() if entry.get("hidden"))
+    print(f"In the config files: {len(converted) - hidden} named, {hidden} hidden.")
+
+
+if __name__ == "__main__":
+    main()

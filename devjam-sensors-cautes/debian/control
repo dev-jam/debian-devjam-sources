@@ -1,0 +1,26 @@
+Source: devjam-sensors-cautes
+Section: utils
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Vcs-Browser: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-sensors-cautes
+Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-sensors-cautes]
+
+Package: devjam-sensors-cautes
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.11)
+Suggests: flatpak, lm-sensors
+Description: Sensor names of /etc/sensors.d in the Cautes Flatpak
+ Cautes, a stress test and sensor monitor, reads the sensors from the
+ kernel itself and does not use the lm-sensors configuration. The command
+ sensorsd-to-cautes puts the labels and ignored sensors of the files in
+ /etc/sensors.d into the settings of the Cautes Flatpak
+ (com.leinardi.Cautes) as names and hidden sensors.
+ .
+ A systemd user service runs it at every login of a user who has started
+ Cautes before. Names, hidden sensors and pins changed in Cautes itself
+ are kept.
+ .
+ Values that lm-sensors calculates ("compute") stay raw in Cautes; the
+ name of such a sensor shows the factor, such as "+5V (x5)".
