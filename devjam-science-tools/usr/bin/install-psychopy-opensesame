@@ -149,6 +149,7 @@ tittalslpy
 # dev-jam plugins: PyPI release wheels (standard environment)
 PKGS_PLUGINS_PYPI="
 opensesame-plugin-audio-low-latency,
+opensesame-plugin-bitsi,
 opensesame-plugin-experiment-manager,
 opensesame-plugin-parallel-port-trigger,
 opensesame-plugin-radboudbox,
@@ -164,6 +165,7 @@ psychopy-titta-eyetracking
 # name before the @ is the distribution name, as in the PyPI list above.
 PKGS_PLUGINS_GIT="
 opensesame-plugin-audio-low-latency@git+${DEV_GIT_BASE}/opensesame-plugin-audio_low_latency.git,
+opensesame-plugin-bitsi@git+${DEV_GIT_BASE}/opensesame-plugin-bitsi.git,
 opensesame-plugin-experiment-manager@git+${DEV_GIT_BASE}/opensesame-plugin-experiment_manager.git,
 opensesame-plugin-parallel-port-trigger@git+${DEV_GIT_BASE}/opensesame-plugin-parallel_port_trigger.git,
 opensesame-plugin-radboudbox@git+${DEV_GIT_BASE}/opensesame-plugin-radboudbox.git,
