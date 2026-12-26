@@ -1,3 +1,15 @@
+devjam-science-tools (2.11.0) unstable; urgency=medium
+
+  * install-psychopy-opensesame, standard environment: Python 3.11 instead
+    of 3.10 (end-of-life since October 2026), the newest version that the
+    released PsychoPy and its Builder support, and wxPython 4.4.0, which
+    has a wheel for it on PyPI. This brings pandas 3 and numpy 2.3.
+  * install-psychopy-opensesame, both environments: install
+    opensesame-extension-sigmund by name, because pyqt_code_editor 2.0.0
+    no longer depends on it.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sat, 26 Dec 2026 17:07:43 +0100
+
 devjam-science-tools (2.10.0) unstable; urgency=medium
 
   * install-psychopy-opensesame: also install opensesame-plugin-bitsi, from
