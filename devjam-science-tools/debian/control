@@ -4,8 +4,8 @@ Maintainer: Bob Rosbag <debian@bobrosbag.nl>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
-Vcs-Browser: https://github.com/dev-jam/debian-packages/tree/main/devjam-science-tools
-Vcs-Git: https://github.com/dev-jam/debian-packages.git -b main [devjam-science-tools]
+Vcs-Browser: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-science-tools
+Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-science-tools]
 
 Package: devjam-science-tools
 Architecture: all
