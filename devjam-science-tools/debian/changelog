@@ -1,3 +1,15 @@
+devjam-science-tools (2.12.0) unstable; urgency=medium
+
+  * install-psychopy-opensesame: also install opensesame-plugin-audio-direct,
+    from PyPI in the standard environment and from git in the dev
+    environment. The plugins it and bitsi replace (audio-low-latency,
+    radboudbox) stay, for existing experiments.
+  * New /usr/share/applications/mimeapps.list: OpenSesame experiments and
+    scripts open with OpenSesame from python3-opensesame, or with the one in
+    the PsychoPy venv when that package is not installed.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 28 Dec 2026 00:05:00 +0100
+
 devjam-science-tools (2.11.0) unstable; urgency=medium
 
   * install-psychopy-opensesame, standard environment: Python 3.11 instead
