@@ -175,7 +175,7 @@ opensesame-plugin-parallel-port-trigger,
 opensesame-plugin-radboudbox,
 opensesame-plugin-screenshot,
 opensesame-plugin-titta-eyetracking,
-psychopy-radboudbox,
+psychopy-bitsi,
 psychopy-titta-eyetracking
 "
 
@@ -192,7 +192,7 @@ opensesame-plugin-parallel-port-trigger@git+${DEV_GIT_BASE}/opensesame-plugin-pa
 opensesame-plugin-radboudbox@git+${DEV_GIT_BASE}/opensesame-plugin-radboudbox.git,
 opensesame-plugin-screenshot@git+${DEV_GIT_BASE}/opensesame-plugin-screenshot.git,
 opensesame-plugin-titta-eyetracking@git+${DEV_GIT_BASE}/opensesame-plugin-titta_eyetracking.git,
-psychopy-radboudbox@git+${DEV_GIT_BASE}/psychopy-radboudbox.git,
+psychopy-bitsi@git+${DEV_GIT_BASE}/psychopy-bitsi.git,
 psychopy-titta-eyetracking@git+${DEV_GIT_BASE}/psychopy-titta-eyetracking.git
 "
 
