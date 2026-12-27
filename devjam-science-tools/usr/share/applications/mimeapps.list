@@ -1,0 +1,11 @@
+# Default application for OpenSesame experiments: OpenSesame from the
+# python3-opensesame package, else the one in the PsychoPy venv
+# (devjam-science-opensesame-psychopy). The first one that is installed is used.
+# A user's own choice (~/.config/mimeapps.list) goes before this file.
+[Default Applications]
+application/x-opensesame-experiment=opensesame.desktop;opensesame-psychopy.desktop;
+application/x-opensesame-script=opensesame.desktop;opensesame-psychopy.desktop;
+
+# opensesame.desktop itself only names application/x-opensesame-experiment
+[Added Associations]
+application/x-opensesame-script=opensesame.desktop;
