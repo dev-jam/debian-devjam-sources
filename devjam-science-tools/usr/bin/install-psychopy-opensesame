@@ -160,8 +160,14 @@ tittapy,
 tittalslpy
 "
 
-# dev-jam plugins: PyPI release wheels (standard environment)
+# dev-jam plugins. This environment is for new and for existing experiments, so
+# it has the current plugins (audio-direct, bitsi) and the ones they replace
+# (audio-low-latency, radboudbox). They can be installed together: the names of
+# their items differ.
+
+# PyPI release wheels (standard environment)
 PKGS_PLUGINS_PYPI="
+opensesame-plugin-audio-direct,
 opensesame-plugin-audio-low-latency,
 opensesame-plugin-bitsi,
 opensesame-plugin-experiment-manager,
@@ -173,11 +179,12 @@ psychopy-radboudbox,
 psychopy-titta-eyetracking
 "
 
-# dev-jam plugins: git repositories (dev environment)
+# Git repositories (dev environment)
 # Note: the OpenSesame repo names use underscores (the PsychoPy ones dashes); no
 # branch is pinned, so HEAD of each repo's default branch is installed. The
 # name before the @ is the distribution name, as in the PyPI list above.
 PKGS_PLUGINS_GIT="
+opensesame-plugin-audio-direct@git+${DEV_GIT_BASE}/opensesame-plugin-audio_direct.git,
 opensesame-plugin-audio-low-latency@git+${DEV_GIT_BASE}/opensesame-plugin-audio_low_latency.git,
 opensesame-plugin-bitsi@git+${DEV_GIT_BASE}/opensesame-plugin-bitsi.git,
 opensesame-plugin-experiment-manager@git+${DEV_GIT_BASE}/opensesame-plugin-experiment_manager.git,
