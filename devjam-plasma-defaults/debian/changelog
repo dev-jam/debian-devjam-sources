@@ -1,3 +1,12 @@
+devjam-plasma-defaults (1.7.0) unstable; urgency=medium
+
+  * Panel of a new user: OpenSesame and OpenSesame (RT Priority) from the
+    packages python3-opensesame and devjam-science-opensesame-rt, instead
+    of the OpenSesame in the PsychoPy venv. That one stays in the menu.
+    An existing user gets the new panel with the reset step.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 28 Dec 2026 00:28:29 +0100
+
 devjam-plasma-defaults (1.6.0) unstable; urgency=medium
 
   * Reset step: --describe prints what the step resets (the Plasma panel
