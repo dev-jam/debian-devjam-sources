@@ -9,7 +9,8 @@ loadTemplate("org.kde.plasma.desktop.defaultPanel")
 var launchers = [
     "preferred://filemanager",
     "preferred://browser",
-    "applications:opensesame-psychopy.desktop",
+    "applications:opensesame.desktop",
+    "applications:opensesame-rt.desktop",
     "applications:sigmund-analyst-psychopy.desktop",
     "applications:spyder.desktop",
     "applications:org.kde.kate.desktop",
