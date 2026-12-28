@@ -1,3 +1,11 @@
+devjam-science-tools (2.14.0) unstable; urgency=medium
+
+  * install-psychopy-opensesame, both environments: don't install PyGaze.
+    The EyeLink and Titta plugins don't need it; an override adds it for
+    experiments with the PyGaze items.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Mon, 28 Dec 2026 14:19:46 +0100
+
 devjam-science-tools (2.13.0) unstable; urgency=medium
 
   * install-psychopy-opensesame, both environments: install psychopy-bitsi
