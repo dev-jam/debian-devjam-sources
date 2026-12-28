@@ -101,8 +101,11 @@ done
 # live image when this runs from a live-build hook.
 
 # Relation to the official OpenSesame Linux installer (linux-installer.sh,
-# branch nightingale): the same OpenSesame packages, PyGaze 0.8.8 and the
-# expyriment 0.10.0+opensesame2 wheel are installed. Deliberate differences:
+# branch nightingale): the same OpenSesame packages and the expyriment
+# 0.10.0+opensesame2 wheel are installed. Deliberate differences:
+# - No PyGaze: the lab uses the EyeLink and Titta plugins, which don't need it.
+#   An override adds it (see the usage text):
+#   python-pygaze@https://github.com/smathot/PyGaze/archive/refs/tags/release/0.8.8.tar.gz
 # - The standard environment uses Python 3.11 instead of the system's Python
 #   (3.13 in trixie), so psychopy needs no --ignore-requires-python (psychopy
 #   requires <3.13).
@@ -130,7 +133,6 @@ I2MC,
 PyQt6-WebEngine,
 fastnumbers,
 https://github.com/open-cogsci/opensesame-windows-build-scripts/raw/refs/heads/master/libs/expyriment-0.10.0+opensesame2-py3-none-any.whl,
-python-pygaze@https://github.com/smathot/PyGaze/archive/refs/tags/release/0.8.8.tar.gz,
 opensesame-core,
 opensesame-extension-osweb,
 opensesame-extension-sigmund,
