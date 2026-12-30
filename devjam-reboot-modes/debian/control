@@ -1,0 +1,26 @@
+Source: devjam-reboot-modes
+Section: admin
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/reboot-modes
+Vcs-Browser: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-reboot-modes
+Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-reboot-modes]
+
+Package: devjam-reboot-modes
+Architecture: all
+Depends: ${misc:Depends}, systemd
+Recommends: kdialog | zenity, polkitd
+Suggests: devjam-plasma-reboot-menu
+Description: Warm, cold and soft reboots, and the default of the two
+ Reboot a PC warm (the power stays on), cold (with a power cycle of a few
+ seconds, which locks self-encrypting drives) or soft (everything except
+ the kernel restarts), from the start menu or with the command reboot-mode.
+ .
+ Installing the package does not change what an ordinary reboot does. The
+ menu entry "Default Reboot Mode", or reboot-mode default cold, makes it
+ cold, also for a reboot from the login screen or the keyboard, and back.
+ .
+ Warm and cold work on x86 with Linux 5.11 or later. Whether a cold reboot
+ interrupts the power of the drives depends on the machine.

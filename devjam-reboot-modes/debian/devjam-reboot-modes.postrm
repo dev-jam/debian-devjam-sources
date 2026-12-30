@@ -1,0 +1,12 @@
+#!/bin/sh
+
+set -e
+
+# Made by "reboot-mode default cold", so deb-systemd-helper does not know it.
+if [ "$1" = purge ]; then
+	rm -f /etc/systemd/system/sysinit.target.wants/reboot-mode-default-cold.service
+fi
+
+#DEBHELPER#
+
+exit 0

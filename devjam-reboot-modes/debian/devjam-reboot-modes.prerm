@@ -1,0 +1,16 @@
+#!/bin/sh
+
+set -e
+
+# Without the package, the kernel's own reboot setting applies again. The
+# choice for cold as the default stays until the package is purged.
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	deb-systemd-invoke stop reboot-mode-warm.service reboot-mode-cold.service || true
+	if [ -e /run/reboot-modes/original ]; then
+		/usr/libexec/reboot-modes-helper original || true
+	fi
+fi
+
+#DEBHELPER#
+
+exit 0

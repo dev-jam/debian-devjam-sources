@@ -1,0 +1,6 @@
+devjam-reboot-modes (1.0-1) unstable; urgency=medium
+
+  * New package: the upstream project reboot-modes 1.0
+    (https://github.com/dev-jam/reboot-modes).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 30 Dec 2026 18:20:39 +0100
