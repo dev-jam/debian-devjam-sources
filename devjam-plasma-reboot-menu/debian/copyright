@@ -1,0 +1,38 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: plasma-reboot-menu
+Upstream-Contact: Bob Rosbag <mail@bobrosbag.nl>
+Source: https://github.com/dev-jam/plasma-reboot-menu
+
+Files: *
+Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
+License: GPL-3.0-or-later
+
+Files: kickoff.patch
+Copyright: 2020 Mikel Johnson <mikel5764@gmail.com>
+           2021 Kai Uwe Broulik <kde@broulik.de>
+           2026 Bob Rosbag <mail@bobrosbag.nl>
+Comment: Changes and quotes LeaveButtons.qml of Kickoff, from KDE's
+ plasma-desktop (https://invent.kde.org/plasma/plasma-desktop).
+License: GPL-2.0-or-later
+
+Files: debian/*
+Copyright: 2026 Bob Rosbag <mail@bobrosbag.nl>
+License: GPL-3.0-or-later
+
+License: GPL-2.0-or-later
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public
+ License version 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: GPL-3.0-or-later
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3 of the License, or
+ (at your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public
+ License version 3 can be found in "/usr/share/common-licenses/GPL-3".

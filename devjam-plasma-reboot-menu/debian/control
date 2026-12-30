@@ -1,0 +1,27 @@
+Source: devjam-plasma-reboot-menu
+Section: kde
+Maintainer: Bob Rosbag <debian@bobrosbag.nl>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://github.com/dev-jam/plasma-reboot-menu
+Vcs-Browser: https://github.com/dev-jam/debian-devjam-sources/tree/main/devjam-plasma-reboot-menu
+Vcs-Git: https://github.com/dev-jam/debian-devjam-sources.git -b main [devjam-plasma-reboot-menu]
+
+Package: devjam-plasma-reboot-menu
+Architecture: all
+Depends: ${misc:Depends}, devjam-reboot-modes, patch,
+ plasma-desktop-data (>= 4:6.3~), plasma-desktop-data (<< 4:6.5~)
+Recommends: kdialog
+Description: Warm, cold and soft reboots in the power menu of Plasma
+ Adds Warm Reboot, Cold Reboot and Soft Reboot (devjam-reboot-modes) to the
+ power menu of Kickoff, the start menu of KDE Plasma 6.3 and 6.4.
+ .
+ Kickoff has no way to add entries from outside. The package makes a copy
+ of the installed Kickoff with the entries added, in
+ /var/lib/plasma-reboot-menu, renews it when Kickoff is updated, and lets
+ Plasma find that copy first. The installed Kickoff and its settings do not
+ change. When the entries no longer fit, Plasma uses its own Kickoff.
+ .
+ From Plasma 6.5 on Kickoff is compiled into a plugin, and this does not
+ work any more.

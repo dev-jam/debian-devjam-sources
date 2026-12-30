@@ -1,0 +1,6 @@
+devjam-plasma-reboot-menu (1.0-1) unstable; urgency=medium
+
+  * New package: the upstream project plasma-reboot-menu 1.0
+    (https://github.com/dev-jam/plasma-reboot-menu).
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 30 Dec 2026 18:20:39 +0100

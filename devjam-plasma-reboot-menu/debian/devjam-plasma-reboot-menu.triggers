@@ -1,0 +1,2 @@
+# Renew the Kickoff copy when plasma-desktop-data installs a new Kickoff.
+interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.kickoff
