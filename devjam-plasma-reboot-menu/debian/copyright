@@ -16,6 +16,13 @@ Comment: Change and quote the kicker and kickoff widgets of KDE's
  plasma-desktop (https://invent.kde.org/plasma/plasma-desktop).
 License: GPL-2.0-or-later
 
+Files: patches/logout.patch
+Copyright: 2014 Aleix Pol Gonzalez <aleixpol@blue-systems.com>
+           2026 Bob Rosbag <mail@bobrosbag.nl>
+Comment: Changes and quotes the logout screen of KDE's plasma-workspace
+ (https://invent.kde.org/plasma/plasma-workspace).
+License: GPL-2.0-or-later
+
 Files: patches/lock_logout.patch
 Copyright: 2011 Viranch Mehta <viranch.mehta@gmail.com>
            2013 Sebastian Kügler <sebas@kde.org>

@@ -1,5 +1,6 @@
 # Renew the copies when plasma-desktop-data (kicker, kickoff) or
-# plasma-workspace-data (lock_logout) installs new widgets.
+# plasma-workspace-data (lock_logout, the logout screen) installs new files.
+interest-noawait /usr/share/plasma/look-and-feel/org.kde.breeze.desktop
 interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.kicker
 interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.kickoff
 interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.lock_logout

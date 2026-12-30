@@ -15,15 +15,16 @@ Depends: ${misc:Depends}, devjam-reboot-modes, patch,
 Recommends: kdialog
 Description: Warm, cold and soft reboots in the power menus of Plasma
  Adds Warm Reboot, Cold Reboot and Soft Reboot (devjam-reboot-modes) to the
- Application Menu, the Application Launcher and the Lock/Logout widget of
- KDE Plasma 6.3 and 6.4. In Lock/Logout they are off until they are checked
- in its settings.
+ Application Menu, the Application Launcher, the Lock/Logout widget and the
+ logout screen of KDE Plasma 6.3 and 6.4. In Lock/Logout they are off until
+ they are checked in its settings. The login screen does not get them.
  .
- These widgets have no way to add entries from outside. The package makes
- copies of the installed widgets with the entries added, in
- /var/lib/plasma-reboot-menu, renews them when Plasma is updated, and lets
- Plasma find the copies first. The installed widgets and their settings do
- not change. When the entries no longer fit a widget, Plasma uses its own.
+ These parts of Plasma have no way to add entries from outside. The package
+ makes copies of the installed widgets and of the Breeze global theme with
+ the entries added, in /var/lib/plasma-reboot-menu, renews them when Plasma
+ is updated, and lets Plasma find the copies first. The installed files and
+ the settings do not change. Where the entries no longer fit, Plasma uses
+ its own.
  .
- From Plasma 6.5 on these widgets are compiled into plugins, and this does
+ From Plasma 6.5 on the widgets are compiled into plugins, and this does
  not work any more.

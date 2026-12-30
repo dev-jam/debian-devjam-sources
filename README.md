@@ -84,7 +84,7 @@ The packages in the *Science / lab setups* section are published in the `science
 | `devjam-mpv-config` | mpv configuration |
 | `devjam-kde-servicemenus` | KDE (Dolphin) service menus |
 | `devjam-plasma-defaults` | System-wide KDE Plasma defaults (Dolphin, lock screen, SDDM theme and X options), the global theme devjam Breeze (panel layout and wallpaper of new users), and per-user Konsole and Dolphin defaults for `devjam-user-defaults` |
-| `devjam-plasma-reboot-menu` | Warm, cold and soft reboots (`devjam-reboot-modes`) in the Application Menu, the Application Launcher and the Lock/Logout widget of Plasma 6.3 and 6.4, packaged from [plasma-reboot-menu](https://github.com/dev-jam/plasma-reboot-menu) |
+| `devjam-plasma-reboot-menu` | Warm, cold and soft reboots (`devjam-reboot-modes`) in the Application Menu, the Application Launcher, the Lock/Logout widget and the logout screen of Plasma 6.3 and 6.4, packaged from [plasma-reboot-menu](https://github.com/dev-jam/plasma-reboot-menu) |
 | `devjam-thunar-actions` | Thunar custom actions |
 | `devjam-user-defaults` | Per-user defaults (SMPlayer, Conky, and sets of other packages) copied into the home directory, with a "Reset to devjam defaults" command that keeps a backup |
 | `devjam-wallpapers` | Desktop wallpapers |
