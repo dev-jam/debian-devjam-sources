@@ -1,3 +1,11 @@
+devjam-plasma-reboot-menu (1.1-1) unstable; urgency=medium
+
+  * New upstream version: also the Application Menu and the Lock/Logout
+    widget.
+  * Triggers for the two new widgets.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Wed, 30 Dec 2026 20:40:43 +0100
+
 devjam-plasma-reboot-menu (1.0-1) unstable; urgency=medium
 
   * New package: the upstream project plasma-reboot-menu 1.0

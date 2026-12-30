@@ -1,2 +1,5 @@
-# Renew the Kickoff copy when plasma-desktop-data installs a new Kickoff.
+# Renew the copies when plasma-desktop-data (kicker, kickoff) or
+# plasma-workspace-data (lock_logout) installs new widgets.
+interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.kicker
 interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.kickoff
+interest-noawait /usr/share/plasma/plasmoids/org.kde.plasma.lock_logout

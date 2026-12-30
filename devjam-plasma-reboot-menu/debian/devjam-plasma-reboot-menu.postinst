@@ -4,8 +4,8 @@ set -e
 
 case $1 in
 configure | triggered)
-	# When the entries do not fit, the script says so and Plasma uses its
-	# own Kickoff; that is no reason to fail the installation.
+	# When the entries do not fit a widget, the script says so and Plasma
+	# uses its own; that is no reason to fail the installation.
 	/usr/libexec/plasma-reboot-menu-update || true
 	;;
 esac

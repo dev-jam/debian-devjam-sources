@@ -13,15 +13,17 @@ Architecture: all
 Depends: ${misc:Depends}, devjam-reboot-modes, patch,
  plasma-desktop-data (>= 4:6.3~), plasma-desktop-data (<< 4:6.5~)
 Recommends: kdialog
-Description: Warm, cold and soft reboots in the power menu of Plasma
+Description: Warm, cold and soft reboots in the power menus of Plasma
  Adds Warm Reboot, Cold Reboot and Soft Reboot (devjam-reboot-modes) to the
- power menu of Kickoff, the start menu of KDE Plasma 6.3 and 6.4.
+ Application Menu, the Application Launcher and the Lock/Logout widget of
+ KDE Plasma 6.3 and 6.4. In Lock/Logout they are off until they are checked
+ in its settings.
  .
- Kickoff has no way to add entries from outside. The package makes a copy
- of the installed Kickoff with the entries added, in
- /var/lib/plasma-reboot-menu, renews it when Kickoff is updated, and lets
- Plasma find that copy first. The installed Kickoff and its settings do not
- change. When the entries no longer fit, Plasma uses its own Kickoff.
+ These widgets have no way to add entries from outside. The package makes
+ copies of the installed widgets with the entries added, in
+ /var/lib/plasma-reboot-menu, renews them when Plasma is updated, and lets
+ Plasma find the copies first. The installed widgets and their settings do
+ not change. When the entries no longer fit a widget, Plasma uses its own.
  .
- From Plasma 6.5 on Kickoff is compiled into a plugin, and this does not
- work any more.
+ From Plasma 6.5 on these widgets are compiled into plugins, and this does
+ not work any more.
