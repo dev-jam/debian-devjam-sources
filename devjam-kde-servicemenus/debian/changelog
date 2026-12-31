@@ -1,3 +1,14 @@
+devjam-kde-servicemenus (1.40-1) unstable; urgency=medium
+
+  * New upstream release 1.40: open-in-kwi-flatpak.desktop opens a folder
+    in Kwi, KDE's terminal emulator, installed as a Flatpak. KIO ignores
+    TryExec in service menus, so the menu stays visible without Kwi and
+    then shows a message with the install command.
+  * debian/control: Suggests flatpak; description; Vcs fields follow the
+    rename of the repository to dev-jam/debian-devjam-sources.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Thu, 31 Dec 2026 02:40:00 +0100
+
 devjam-kde-servicemenus (1.39-1) unstable; urgency=medium
 
   * New upstream release 1.39: edf2asc.desktop (EyeLink EDF to ASC), which
